@@ -12,6 +12,7 @@ import { NoteEditorToolbar, type NoteEditorViewMode } from './NoteEditorToolbar'
 import { formatNoteHtmlForEditing, beautifyNoteHtml, normalizeNoteHtmlInput } from './note-html-source'
 import { NoteAiCommandControl, createPendingDecisions } from './NoteAiCommandControl'
 import { NoteAiInlineDiff, type NoteAiProposal } from './NoteAiInlineDiff'
+import { NoteDownloadControl } from './NoteDownloadControl'
 import type { DiffHunkDecision } from './note-ai-diff'
 import { NoteFontSize } from './note-font-size'
 import { NoteHtmlCodeEditor } from './NoteHtmlCodeEditor'
@@ -23,6 +24,9 @@ import { RemoteCursorEdgeIndicators } from './RemoteCursorEdgeIndicators'
 
 interface CollaborativeNoteEditorProps {
   noteId: string
+  noteTitle: string
+  projectId: string
+  projectName: string
   yDoc: Y.Doc | null
   awareness: awarenessProtocol.Awareness | null
   initialContent?: string
@@ -59,6 +63,9 @@ function connectionLabel(connectionState: CollaborativeNoteEditorProps['connecti
 
 export function CollaborativeNoteEditor({
   noteId,
+  noteTitle,
+  projectId,
+  projectName,
   yDoc,
   awareness,
   initialContent = '',
@@ -391,12 +398,14 @@ export function CollaborativeNoteEditor({
             setHtmlSource(beautifyNoteHtml(htmlSource))
           }}
           trailingActions={
-            !readOnly ? (
-              <NoteAiCommandControl
-                noteId={noteId}
-                contentType="html"
-                disabled={!canEdit || Boolean(aiProposal)}
-                reviewActive={Boolean(aiProposal)}
+            <div className="flex items-center gap-2">
+              <NoteDownloadControl
+                meta={{
+                  title: noteTitle,
+                  projectId,
+                  projectName,
+                  contentType: 'html',
+                }}
                 getContent={() => {
                   if (viewMode === 'html') {
                     return htmlSource
@@ -408,12 +417,31 @@ export function CollaborativeNoteEditor({
 
                   return resolveCurrentHtml()
                 }}
-                onProposalReady={(proposal) => {
-                  setAiProposal(proposal)
-                  setAiDecisions(createPendingDecisions(proposal))
-                }}
               />
-            ) : null
+              {!readOnly ? (
+                <NoteAiCommandControl
+                  noteId={noteId}
+                  contentType="html"
+                  disabled={!canEdit || Boolean(aiProposal)}
+                  reviewActive={Boolean(aiProposal)}
+                  getContent={() => {
+                    if (viewMode === 'html') {
+                      return htmlSource
+                    }
+
+                    if (editor) {
+                      return editor.getHTML()
+                    }
+
+                    return resolveCurrentHtml()
+                  }}
+                  onProposalReady={(proposal) => {
+                    setAiProposal(proposal)
+                    setAiDecisions(createPendingDecisions(proposal))
+                  }}
+                />
+              ) : null}
+            </div>
           }
         />
       </div>

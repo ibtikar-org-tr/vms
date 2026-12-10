@@ -573,6 +573,9 @@ export function DashboardProjectNotesPage() {
               {selectedNote.contentType === 'markdown' ? (
                 <CollaborativeMarkdownEditor
                   noteId={selectedNote.id}
+                  noteTitle={selectedNote.title}
+                  projectId={project.id}
+                  projectName={project.name}
                   yDoc={canEditSelectedNote ? yDoc : null}
                   awareness={canEditSelectedNote ? awareness : null}
                   initialContent={selectedNote.content}
@@ -586,6 +589,9 @@ export function DashboardProjectNotesPage() {
               ) : (
                 <CollaborativeNoteEditor
                   noteId={selectedNote.id}
+                  noteTitle={selectedNote.title}
+                  projectId={project.id}
+                  projectName={project.name}
                   yDoc={canEditSelectedNote ? yDoc : null}
                   awareness={canEditSelectedNote ? awareness : null}
                   initialContent={selectedNote.content}

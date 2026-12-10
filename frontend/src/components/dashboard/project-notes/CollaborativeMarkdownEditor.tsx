@@ -9,6 +9,7 @@ import type { NoteEditorViewMode } from './NoteEditorToolbar'
 import { NoteAiCommandControl, createPendingDecisions } from './NoteAiCommandControl'
 import { NoteAiInlineDiff, type NoteAiProposal } from './NoteAiInlineDiff'
 import type { DiffHunkDecision } from './note-ai-diff'
+import { NoteDownloadControl } from './NoteDownloadControl'
 import { NoteMarkdownCodeEditor } from './NoteMarkdownCodeEditor'
 import { NoteMarkdownEditorToolbar } from './NoteMarkdownEditorToolbar'
 import { NoteOnlineUsers, type ResolvedOnlineUser } from './NoteOnlineUsers'
@@ -23,6 +24,9 @@ import {
 
 interface CollaborativeMarkdownEditorProps {
   noteId: string
+  noteTitle: string
+  projectId: string
+  projectName: string
   yDoc: Y.Doc | null
   awareness: awarenessProtocol.Awareness | null
   initialContent?: string
@@ -60,6 +64,9 @@ function connectionLabel(
 
 export function CollaborativeMarkdownEditor({
   noteId,
+  noteTitle,
+  projectId,
+  projectName,
   yDoc,
   awareness,
   initialContent = '',
@@ -377,12 +384,14 @@ export function CollaborativeMarkdownEditor({
             setMarkdownSource(beautifyNoteMarkdown(markdownSource))
           }}
           trailingActions={
-            !readOnly ? (
-              <NoteAiCommandControl
-                noteId={noteId}
-                contentType="markdown"
-                disabled={!canEdit || Boolean(aiProposal)}
-                reviewActive={Boolean(aiProposal)}
+            <div className="flex items-center gap-2">
+              <NoteDownloadControl
+                meta={{
+                  title: noteTitle,
+                  projectId,
+                  projectName,
+                  contentType: 'markdown',
+                }}
                 getContent={() => {
                   if (viewMode === 'markdown') {
                     return markdownSource
@@ -390,12 +399,27 @@ export function CollaborativeMarkdownEditor({
 
                   return resolveCurrentMarkdown()
                 }}
-                onProposalReady={(proposal) => {
-                  setAiProposal(proposal)
-                  setAiDecisions(createPendingDecisions(proposal))
-                }}
               />
-            ) : null
+              {!readOnly ? (
+                <NoteAiCommandControl
+                  noteId={noteId}
+                  contentType="markdown"
+                  disabled={!canEdit || Boolean(aiProposal)}
+                  reviewActive={Boolean(aiProposal)}
+                  getContent={() => {
+                    if (viewMode === 'markdown') {
+                      return markdownSource
+                    }
+
+                    return resolveCurrentMarkdown()
+                  }}
+                  onProposalReady={(proposal) => {
+                    setAiProposal(proposal)
+                    setAiDecisions(createPendingDecisions(proposal))
+                  }}
+                />
+              ) : null}
+            </div>
           }
         />
       </div>
