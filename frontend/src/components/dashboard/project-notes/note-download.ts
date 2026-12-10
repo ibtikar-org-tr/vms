@@ -57,19 +57,92 @@ function escapeHtml(value: string) {
     .replace(/"/g, '&quot;')
 }
 
-/** Readable Arabic date/time for export metadata (not ISO). */
+/** Export metadata date as YYYY.MM.DD */
 export function formatExportedAt(date: Date = new Date()) {
-  try {
-    return new Intl.DateTimeFormat('ar', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    }).format(date)
-  } catch {
-    return date.toLocaleString('ar')
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}.${month}.${day}`
+}
+
+const LATIN_RUN_RE =
+  /[A-Za-z][A-Za-z0-9+@#%&'’".,:;!?/\\()[\]_-]*(?:\s+[A-Za-z][A-Za-z0-9+@#%&'’".,:;!?/\\()[\]_-]*)*/g
+
+/** Wrap Latin runs so English stays LTR inside RTL note content. */
+function decorateLatinRunsInText(text: string) {
+  LATIN_RUN_RE.lastIndex = 0
+  if (!LATIN_RUN_RE.test(text)) {
+    return null
   }
+
+  LATIN_RUN_RE.lastIndex = 0
+  const frag = document.createDocumentFragment()
+  let lastIndex = 0
+  let match: RegExpExecArray | null
+
+  while ((match = LATIN_RUN_RE.exec(text))) {
+    if (match.index > lastIndex) {
+      frag.appendChild(document.createTextNode(text.slice(lastIndex, match.index)))
+    }
+
+    const span = document.createElement('span')
+    span.className = 'ltr'
+    span.dir = 'ltr'
+    span.textContent = match[0]
+    frag.appendChild(span)
+    lastIndex = match.index + match[0].length
+  }
+
+  if (lastIndex < text.length) {
+    frag.appendChild(document.createTextNode(text.slice(lastIndex)))
+  }
+
+  return frag
+}
+
+function decorateBidiHtml(html: string) {
+  if (typeof document === 'undefined' || !html.trim()) {
+    return html
+  }
+
+  const template = document.createElement('template')
+  template.innerHTML = html
+  const skipTags = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'KBD', 'SAMP'])
+
+  const visit = (node: Node) => {
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const el = node as HTMLElement
+      if (skipTags.has(el.tagName) || el.classList.contains('ltr') || el.classList.contains('rtl')) {
+        return
+      }
+      Array.from(el.childNodes).forEach(visit)
+      return
+    }
+
+    if (node.nodeType !== Node.TEXT_NODE) {
+      return
+    }
+
+    const text = node.textContent ?? ''
+    if (!/[A-Za-z]/.test(text)) {
+      return
+    }
+
+    const decorated = decorateLatinRunsInText(text)
+    if (decorated) {
+      node.parentNode?.replaceChild(decorated, node)
+    }
+  }
+
+  Array.from(template.content.childNodes).forEach(visit)
+  const holder = document.createElement('div')
+  holder.appendChild(template.content)
+  return holder.innerHTML
+}
+
+function decoratePlainTextAsHtml(text: string) {
+  const escaped = escapeHtml(text)
+  return decorateBidiHtml(escaped)
 }
 
 function stripHtmlToText(html: string) {
@@ -162,25 +235,33 @@ function buildSharedStyles() {
       direction: rtl;
       text-align: right;
       -webkit-font-smoothing: antialiased;
-      letter-spacing: normal;
+      text-rendering: geometricPrecision;
+      letter-spacing: 0;
       word-spacing: normal;
+      font-kerning: none;
+      font-feature-settings: 'kern' 0, 'liga' 0;
     }
 
     .ltr {
-      direction: ltr;
+      direction: ltr !important;
       unicode-bidi: isolate;
       text-align: left;
-      display: inline-block;
+      display: inline;
+      letter-spacing: 0;
+      word-spacing: normal;
     }
     .rtl {
-      direction: rtl;
+      direction: rtl !important;
       unicode-bidi: isolate;
       text-align: right;
-      display: inline-block;
+      display: inline;
+      letter-spacing: 0;
+      word-spacing: normal;
     }
     .sep {
       margin-inline: 6px;
       color: ${PDF_FAINT};
+      unicode-bidi: isolate;
     }
 
     .brand-bar {
@@ -212,12 +293,16 @@ function buildSharedStyles() {
       font-weight: 700;
       color: ${PDF_BRAND};
       line-height: 1.35;
+      letter-spacing: 0;
+      word-spacing: normal;
     }
     .brand-sub {
       margin-top: 3px;
       font-size: 8pt;
       color: ${PDF_MUTED};
       line-height: 1.4;
+      letter-spacing: 0;
+      word-spacing: normal;
     }
     .doc-header {
       margin: 0 0 18px;
@@ -230,13 +315,20 @@ function buildSharedStyles() {
       font-weight: 700;
       color: ${PDF_BRAND};
       line-height: 1.4;
+      letter-spacing: 0;
+      word-spacing: normal;
     }
     .doc-title {
       margin: 0 0 18px;
+      padding-inline: 2px;
       font-size: 20pt;
       font-weight: 700;
-      line-height: 1.35;
+      line-height: 1.4;
       color: ${PDF_INK};
+      letter-spacing: 0 !important;
+      word-spacing: normal !important;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     .meta {
@@ -280,16 +372,23 @@ function buildSharedStyles() {
       color: ${PDF_BODY};
       font-size: 10.5pt;
       line-height: 1.65;
+      letter-spacing: 0;
+      word-spacing: normal;
     }
     .note-body > *:first-child { margin-top: 0; }
     .note-body > *:last-child { margin-bottom: 0; }
     .note-body :is(h1, h2, h3) {
       color: ${PDF_BRAND};
       font-weight: 700;
-      line-height: 1.4;
+      line-height: 1.45;
       border-bottom: 0.8px solid ${PDF_LINE};
       padding-bottom: 10px;
       margin: 22px 0 16px;
+      letter-spacing: 0 !important;
+      word-spacing: normal !important;
+      font-kerning: none;
+      font-feature-settings: 'kern' 0, 'liga' 0;
+      overflow-wrap: anywhere;
     }
     .note-body h1 { font-size: 16pt; }
     .note-body h2 { font-size: 13.5pt; }
@@ -385,7 +484,7 @@ function buildSharedStyles() {
 }
 
 function buildBrandBarHtml(siteName: string) {
-  const site = escapeHtml(siteName)
+  const site = decoratePlainTextAsHtml(siteName)
   const organization = escapeHtml(ORGANIZATION_NAME)
   const logoUrl = escapeHtml(resolvePublicAssetUrl('/square_logo.svg'))
 
@@ -394,9 +493,9 @@ function buildBrandBarHtml(siteName: string) {
     <div class="brand-left">
       <img class="brand-logo" src="${logoUrl}" alt="" width="28" height="28" />
       <div class="brand-text">
-        <div class="brand-title"><span class="rtl">${site}</span></div>
+        <div class="brand-title">${site}</div>
         <div class="brand-sub">
-          <span class="rtl">${organization}</span><span class="sep">·</span><span class="ltr">Project Note</span>
+          <span class="rtl">${organization}</span><span class="sep">·</span><span class="ltr" dir="ltr">Project Note</span>
         </div>
       </div>
     </div>
@@ -410,40 +509,41 @@ function buildDocAndBodyHtml(
   exportedAt: string,
   siteName: string,
 ) {
-  const title = escapeHtml(meta.title)
-  const projectName = escapeHtml(meta.projectName)
+  const title = decoratePlainTextAsHtml(meta.title)
+  const projectName = decoratePlainTextAsHtml(meta.projectName)
   const projectId = escapeHtml(meta.projectId)
-  const site = escapeHtml(siteName)
+  const site = decoratePlainTextAsHtml(siteName)
   const exported = escapeHtml(exportedAt)
+  const decoratedBody = decorateBidiHtml(bodyHtml)
 
   return `
   <header class="doc-header">
     <p class="doc-label">
-      <span class="rtl">مذكرة مشروع</span><span class="sep">/</span><span class="ltr">Project Note</span>
+      <span class="rtl">مذكرة مشروع</span><span class="sep">/</span><span class="ltr" dir="ltr">Project Note</span>
     </p>
-    <h1 class="doc-title"><span class="rtl">${title}</span></h1>
+    <h1 class="doc-title">${title}</h1>
     <dl class="meta">
       <div class="meta-row">
-        <dt><span class="rtl">الموقع</span></dt>
-        <dd><span class="rtl">${site}</span></dd>
+        <dt>الموقع</dt>
+        <dd>${site}</dd>
       </div>
       <div class="meta-row">
-        <dt><span class="rtl">المشروع</span></dt>
-        <dd><span class="rtl">${projectName}</span></dd>
+        <dt>المشروع</dt>
+        <dd>${projectName}</dd>
       </div>
       <div class="meta-row">
-        <dt><span class="rtl">معرّف المشروع</span></dt>
-        <dd><span class="ltr">${projectId}</span></dd>
+        <dt>معرّف المشروع</dt>
+        <dd><span class="ltr" dir="ltr">${projectId}</span></dd>
       </div>
       <div class="meta-row">
-        <dt><span class="rtl">تاريخ التصدير</span></dt>
-        <dd><span class="rtl">${exported}</span></dd>
+        <dt>تاريخ التصدير</dt>
+        <dd><span class="ltr" dir="ltr">${exported}</span></dd>
       </div>
     </dl>
   </header>
 
   <main class="note-body">
-${bodyHtml}
+${decoratedBody}
   </main>
 `
 }
@@ -454,8 +554,8 @@ function buildFooterHtml(
   pageNumber?: number,
   totalPages?: number,
 ) {
-  const projectName = escapeHtml(meta.projectName)
-  const site = escapeHtml(siteName)
+  const projectName = decoratePlainTextAsHtml(meta.projectName)
+  const site = decoratePlainTextAsHtml(siteName)
   const pageLabel =
     pageNumber && totalPages
       ? `<span class="pdf-footer-page">${pageNumber} / ${totalPages}</span>`
@@ -466,9 +566,9 @@ function buildFooterHtml(
     <div class="pdf-footer-meta">
       <span class="rtl">مذكرة مشروع</span>
       <span class="sep"> · </span>
-      <span class="rtl">${site}</span>
+      <span>${site}</span>
       <span class="sep"> · </span>
-      <span class="rtl">${projectName}</span>
+      <span>${projectName}</span>
     </div>
     ${pageLabel}
   </footer>
@@ -494,6 +594,9 @@ function wrapHtmlDocument(title: string, bodyInnerHtml: string, extraBodyStyle =
       width: ${PDF_PAGE_WIDTH_PX}px;
       height: auto;
       min-height: 0;
+      padding-left: 12px;
+      padding-right: 16px;
+      box-sizing: border-box;
     }
   </style>
 </head>
@@ -536,7 +639,8 @@ function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: str
   <meta name="site-name" content="${site}" />
   <meta name="exported-at" content="${exported}" />
   <style>${buildSharedStyles()}
-    body { padding: 36px 48px 48px; }
+    body { padding: 36px 52px 48px; }
+    #pdf-root { padding-left: 0; padding-right: 0; }
     .brand-bar { margin-bottom: 18px; }
     .pdf-footer { margin-top: 28px; }
   </style>
@@ -987,8 +1091,8 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
   const pageWidth = pdf.internal.pageSize.getWidth()
   const pageHeight = pdf.internal.pageSize.getHeight()
 
-  // Match career CV horizontal inset (~42pt) so pages have clear left/right margins.
-  const marginX = 42
+  // Extra horizontal inset so RTL titles/glyphs are not clipped on the right edge.
+  const marginX = 52
   const marginTop = 28
   const marginBottom = 32
   const gapAfterHeader = 12
