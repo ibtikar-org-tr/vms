@@ -17,6 +17,8 @@ export function NoteDownloadControl({ meta, getContent, disabled = false }: Note
   const panelId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
+  const [isDownloading, setIsDownloading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) {
@@ -43,19 +45,34 @@ export function NoteDownloadControl({ meta, getContent, disabled = false }: Note
     }
   }, [open])
 
-  const handleDownload = (format: NoteDownloadFormat) => {
-    downloadNoteFile(meta, getContent(), format)
-    setOpen(false)
+  const handleDownload = async (format: NoteDownloadFormat) => {
+    if (isDownloading) {
+      return
+    }
+
+    setError(null)
+    setIsDownloading(true)
+    try {
+      await downloadNoteFile(meta, getContent(), format)
+      setOpen(false)
+    } catch {
+      setError('تعذر تنزيل الملف. حاول مرة أخرى.')
+    } finally {
+      setIsDownloading(false)
+    }
   }
 
   return (
     <div className="relative" ref={rootRef}>
       <button
         type="button"
-        disabled={disabled}
+        disabled={disabled || isDownloading}
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setError(null)
+          setOpen((value) => !value)
+        }}
         className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
           open
             ? 'border-[#0075de]/40 bg-[#0075de]/10 text-[#0075de]'
@@ -65,7 +82,7 @@ export function NoteDownloadControl({ meta, getContent, disabled = false }: Note
         aria-label="تنزيل الملاحظة"
       >
         <FiDownload className="h-3.5 w-3.5" aria-hidden />
-        تنزيل
+        {isDownloading ? 'جار التنزيل...' : 'تنزيل'}
       </button>
 
       {open ? (
@@ -83,13 +100,15 @@ export function NoteDownloadControl({ meta, getContent, disabled = false }: Note
               key={option.format}
               type="button"
               role="menuitem"
-              onClick={() => handleDownload(option.format)}
-              className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-start text-[13px] text-[#31302e] transition hover:bg-[#f6f5f4]"
+              disabled={isDownloading}
+              onClick={() => void handleDownload(option.format)}
+              className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-start text-[13px] text-[#31302e] transition hover:bg-[#f6f5f4] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span>{option.label}</span>
               <span className="font-mono text-[11px] text-[#a39e98]">.{option.extension}</span>
             </button>
           ))}
+          {error ? <p className="border-t border-[#e6e6e6] px-3 py-2 text-[12px] text-red-600">{error}</p> : null}
         </div>
       ) : null}
     </div>
