@@ -288,7 +288,7 @@ function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: str
       color: ${PDF_BRAND};
     }
     .doc-title {
-      margin: 0;
+      margin: 0 0 16px;
       font-size: 20pt;
       font-weight: 700;
       line-height: 1.3;
@@ -298,7 +298,7 @@ function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: str
     .meta {
       display: grid;
       gap: 6px;
-      margin: 12px 0 0;
+      margin: 0;
       padding: 12px 14px;
       border: 1px solid ${PDF_LINE};
       border-radius: 10px;
