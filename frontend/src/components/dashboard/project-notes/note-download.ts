@@ -154,7 +154,7 @@ function buildSharedStyles() {
     }
     body {
       width: ${PDF_PAGE_WIDTH_PX}px;
-      padding: 0 48px;
+      padding: 0;
       font-family: 'Tajawal', 'Segoe UI', Tahoma, Arial, sans-serif;
       font-size: 11pt;
       line-height: 1.55;
@@ -536,7 +536,7 @@ function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: str
   <meta name="site-name" content="${site}" />
   <meta name="exported-at" content="${exported}" />
   <style>${buildSharedStyles()}
-    body { padding-top: 36px; padding-bottom: 48px; }
+    body { padding: 36px 48px 48px; }
     .brand-bar { margin-bottom: 18px; }
     .pdf-footer { margin-top: 28px; }
   </style>
@@ -773,9 +773,10 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
   const pageWidth = pdf.internal.pageSize.getWidth()
   const pageHeight = pdf.internal.pageSize.getHeight()
 
-  const marginX = 0
-  const marginTop = 24
-  const marginBottom = 28
+  // Match career CV horizontal inset (~42pt) so pages have clear left/right margins.
+  const marginX = 42
+  const marginTop = 28
+  const marginBottom = 32
   const gapAfterHeader = 12
   const gapBeforeFooter = 10
   const minContentWindow = 160
