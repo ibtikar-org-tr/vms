@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { FiArrowRight, FiEdit2, FiPlus, FiTrash2, FiX } from 'react-icons/fi'
+import { SiHtml5, SiMarkdown } from 'react-icons/si'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   createProjectNote,
@@ -225,6 +226,13 @@ export function DashboardProjectNotesPage() {
     return map
   }, [presenceViewers])
 
+  const closeCreateForm = () => {
+    setIsCreateOpen(false)
+    setNewNoteTitle('')
+    setNewNoteContentType('html')
+    setCreateError(null)
+  }
+
   const handleCreateNote = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setCreateError(null)
@@ -249,9 +257,7 @@ export function DashboardProjectNotesPage() {
         contentType: newNoteContentType,
       })
       setNotes((current) => [payload.note, ...current])
-      setNewNoteTitle('')
-      setNewNoteContentType('html')
-      setIsCreateOpen(false)
+      closeCreateForm()
       navigate(`/projects/${projectID}/notes?note=${encodeURIComponent(payload.note.id)}`)
     } catch (requestError) {
       setCreateError(requestError instanceof Error ? requestError.message : 'تعذر إنشاء الملاحظة.')
@@ -388,23 +394,25 @@ export function DashboardProjectNotesPage() {
             <button
               type="button"
               onClick={() => setNewNoteContentType('html')}
-              className={`inline-flex h-8 cursor-pointer items-center rounded-md px-3 text-[12px] font-medium transition ${
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition ${
                 newNoteContentType === 'html'
                   ? 'bg-white text-black shadow-[rgba(0,0,0,0.04)_0_4px_18px]'
                   : 'text-[#615d59] hover:text-[#31302e]'
               }`}
             >
+              <SiHtml5 className="h-3.5 w-3.5 text-[#e34f26]" aria-hidden />
               HTML
             </button>
             <button
               type="button"
               onClick={() => setNewNoteContentType('markdown')}
-              className={`inline-flex h-8 cursor-pointer items-center rounded-md px-3 text-[12px] font-medium transition ${
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition ${
                 newNoteContentType === 'markdown'
                   ? 'bg-white text-black shadow-[rgba(0,0,0,0.04)_0_4px_18px]'
                   : 'text-[#615d59] hover:text-[#31302e]'
               }`}
             >
+              <SiMarkdown className="h-3.5 w-3.5 text-[#083fa1]" aria-hidden />
               Markdown
             </button>
           </div>
@@ -416,13 +424,23 @@ export function DashboardProjectNotesPage() {
 
           {createError ? <p className="mt-2 text-[14px] text-red-600">{createError}</p> : null}
 
-          <button
-            type="submit"
-            disabled={isCreating}
-            className="mt-3 inline-flex cursor-pointer items-center justify-center rounded-full bg-[#0075de] px-4 py-2 text-[15px] font-medium text-white transition hover:bg-[#005bab] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isCreating ? 'جار الإنشاء...' : 'إنشاء'}
-          </button>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              disabled={isCreating}
+              className="inline-flex cursor-pointer items-center justify-center rounded-full bg-[#0075de] px-4 py-2 text-[15px] font-medium text-white transition hover:bg-[#005bab] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isCreating ? 'جار الإنشاء...' : 'إنشاء'}
+            </button>
+            <button
+              type="button"
+              disabled={isCreating}
+              onClick={closeCreateForm}
+              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-[15px] font-medium text-[#31302e] transition hover:bg-[#f6f5f4] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              إلغاء
+            </button>
+          </div>
         </form>
       ) : null}
 
@@ -433,7 +451,13 @@ export function DashboardProjectNotesPage() {
             {canManageNotes ? (
               <button
                 type="button"
-                onClick={() => setIsCreateOpen((previous) => !previous)}
+                onClick={() => {
+                  if (isCreateOpen) {
+                    closeCreateForm()
+                    return
+                  }
+                  setIsCreateOpen(true)
+                }}
                 className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition ${
                   isCreateOpen
                     ? 'bg-black/5 text-[#31302e] hover:bg-black/10'
