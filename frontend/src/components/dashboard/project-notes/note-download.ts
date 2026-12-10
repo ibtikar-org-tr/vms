@@ -1,3 +1,4 @@
+import html2canvas from 'html2canvas'
 import { jsPDF } from 'jspdf'
 import { SITE_NAME } from '../../../seo/config'
 import { htmlToMarkdown, markdownToHtml } from './note-markdown'
@@ -214,70 +215,120 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
 }
 
+function waitForNextPaint() {
+  return new Promise<void>((resolve) => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => resolve())
+    })
+  })
+}
+
+function loadIframeDocument(html: string) {
+  return new Promise<HTMLIFrameElement>((resolve, reject) => {
+    const iframe = document.createElement('iframe')
+    iframe.setAttribute('aria-hidden', 'true')
+    iframe.style.cssText =
+      'position:fixed;left:0;top:0;width:794px;height:1123px;border:0;opacity:1;pointer-events:none;z-index:2147483646;background:#fff;'
+
+    const onError = () => {
+      cleanup()
+      reject(new Error('Failed to load PDF preview frame'))
+    }
+
+    const cleanup = () => {
+      iframe.removeEventListener('load', onLoad)
+      iframe.removeEventListener('error', onError)
+    }
+
+    const onLoad = () => {
+      cleanup()
+      resolve(iframe)
+    }
+
+    iframe.addEventListener('load', onLoad)
+    iframe.addEventListener('error', onError)
+    document.body.appendChild(iframe)
+
+    const doc = iframe.contentDocument
+    if (!doc) {
+      cleanup()
+      iframe.remove()
+      reject(new Error('PDF preview frame is unavailable'))
+      return
+    }
+
+    doc.open()
+    doc.write(html)
+    doc.close()
+  })
+}
+
 async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
   const siteName = meta.siteName?.trim() || SITE_NAME
   const exportedAt = new Date().toISOString()
   const bodies = resolveBodies(content, meta.contentType)
   const filename = buildNoteDownloadFilename(meta, 'pdf')
+  const html = buildHtmlFile(meta, bodies.html, exportedAt, siteName)
 
-  const host = document.createElement('div')
-  host.setAttribute('dir', 'rtl')
-  host.style.cssText = [
-    'position:fixed',
-    'left:-10000px',
-    'top:0',
-    'width:555px',
-    'padding:24px',
-    'box-sizing:border-box',
-    'background:#fff',
-    'color:#111',
-    'font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif',
-    'font-size:12px',
-    'line-height:1.6',
-    'text-align:right',
-  ].join(';')
-
-  host.innerHTML = `
-    <style>
-      h1 { margin: 0 0 12px; font-size: 22px; line-height: 1.3; }
-      dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 18px; padding-bottom: 12px; border-bottom: 1px solid #e6e6e6; font-size: 11px; color: #555; }
-      dt { font-weight: 600; }
-      dd { margin: 0; }
-      main :is(h1,h2,h3) { line-height: 1.3; margin: 12px 0 8px; }
-      main p { margin: 8px 0; }
-      main ul, main ol { padding-inline-start: 1.5rem; margin: 8px 0; }
-      main blockquote { margin: 12px 0; padding-inline-start: 12px; border-inline-start: 3px solid #e6e6e6; color: #555; }
-      main pre { white-space: pre-wrap; background: #f6f5f4; padding: 8px; border-radius: 6px; }
-      main code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    </style>
-    ${buildHtmlDocumentBody(meta, bodies.html, exportedAt, siteName)}
-  `
-
-  document.body.appendChild(host)
+  const iframe = await loadIframeDocument(html)
+  await waitForNextPaint()
+  // Give fonts/layout a beat after write().
+  await new Promise((resolve) => window.setTimeout(resolve, 50))
 
   try {
+    const source =
+      iframe.contentDocument?.body ??
+      iframe.contentDocument?.documentElement ??
+      null
+
+    if (!source) {
+      throw new Error('PDF source document was empty')
+    }
+
+    const canvas = await html2canvas(source, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: '#ffffff',
+      logging: false,
+      imageTimeout: 0,
+      windowWidth: 794,
+      width: 794,
+      onclone: (_clonedDoc, element) => {
+        element.style.width = '794px'
+        element.style.margin = '0'
+        element.style.background = '#ffffff'
+        element.style.color = '#111111'
+      },
+    })
+
+    if (!canvas.width || !canvas.height) {
+      throw new Error('PDF canvas was empty')
+    }
+
+    const imageData = canvas.toDataURL('image/png')
     const pdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' })
     const pageWidth = pdf.internal.pageSize.getWidth()
-    const margin = 36
-    const contentWidth = pageWidth - margin * 2
+    const pageHeight = pdf.internal.pageSize.getHeight()
+    const imgWidth = pageWidth
+    const imgHeight = (canvas.height * imgWidth) / canvas.width
 
-    await pdf.html(host, {
-      x: margin,
-      y: margin,
-      width: contentWidth,
-      windowWidth: 555,
-      html2canvas: {
-        scale: 0.9,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-      },
-      autoPaging: 'text',
-      margin: [margin, margin, margin, margin],
-    })
+    let remaining = imgHeight
+    let position = 0
+
+    pdf.addImage(imageData, 'PNG', 0, position, imgWidth, imgHeight)
+    remaining -= pageHeight
+
+    while (remaining > 1) {
+      position -= pageHeight
+      pdf.addPage()
+      pdf.addImage(imageData, 'PNG', 0, position, imgWidth, imgHeight)
+      remaining -= pageHeight
+    }
 
     pdf.save(filename)
   } finally {
-    host.remove()
+    iframe.remove()
   }
 }
 
