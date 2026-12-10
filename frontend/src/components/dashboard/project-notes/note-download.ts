@@ -11,6 +11,7 @@ const PDF_MUTED = '#64748b'
 const PDF_FAINT = '#94a3b8'
 const PDF_LINE = '#e2e8f0'
 const PDF_SOFT = '#f8fafc'
+const PDF_PAGE_WIDTH_PX = 794
 
 function resolvePublicAssetUrl(path: string) {
   const normalized = path.startsWith('/') ? path : `/${path}`
@@ -54,6 +55,21 @@ function escapeHtml(value: string) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+}
+
+/** Readable Arabic date/time for export metadata (not ISO). */
+export function formatExportedAt(date: Date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('ar', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(date)
+  } catch {
+    return date.toLocaleString('ar')
+  }
 }
 
 function stripHtmlToText(html: string) {
@@ -110,101 +126,11 @@ function resolveBodies(content: string, contentType: 'html' | 'markdown') {
   return { markdown, html, text }
 }
 
-function buildMarkdownFile(meta: NoteDownloadMeta, body: string, exportedAt: string, siteName: string) {
-  return [
-    `# ${meta.title}`,
-    '',
-    `**الموقع:** ${siteName}`,
-    '',
-    `**المشروع:** ${meta.projectName}`,
-    '',
-    `**معرّف المشروع:** \`${meta.projectId}\``,
-    '',
-    `**تاريخ التصدير:** ${exportedAt}`,
-    '',
-    body,
-    '',
-  ].join('\n')
-}
-
-function buildHtmlDocumentBody(
-  meta: NoteDownloadMeta,
-  bodyHtml: string,
-  exportedAt: string,
-  siteName: string,
-) {
-  const title = escapeHtml(meta.title)
-  const projectName = escapeHtml(meta.projectName)
-  const projectId = escapeHtml(meta.projectId)
-  const site = escapeHtml(siteName)
-  const organization = escapeHtml(ORGANIZATION_NAME)
-  const exported = escapeHtml(exportedAt)
-  const logoUrl = escapeHtml(resolvePublicAssetUrl('/square_logo.svg'))
-
-  return `
-  <header class="brand-bar">
-    <div class="brand-left">
-      <img class="brand-logo" src="${logoUrl}" alt="" width="28" height="28" />
-      <div class="brand-text">
-        <div class="brand-title">${site}</div>
-        <div class="brand-sub">${organization} · Project Note</div>
-      </div>
-    </div>
-  </header>
-
-  <header class="doc-header">
-    <p class="doc-label">مذكرة مشروع / Project Note</p>
-    <h1 class="doc-title">${title}</h1>
-    <dl class="meta">
-      <div class="meta-row">
-        <dt>الموقع</dt>
-        <dd>${site}</dd>
-      </div>
-      <div class="meta-row">
-        <dt>المشروع</dt>
-        <dd>${projectName}</dd>
-      </div>
-      <div class="meta-row">
-        <dt>معرّف المشروع</dt>
-        <dd dir="ltr">${projectId}</dd>
-      </div>
-      <div class="meta-row">
-        <dt>تاريخ التصدير</dt>
-        <dd dir="ltr">${exported}</dd>
-      </div>
-    </dl>
-  </header>
-
-  <main class="note-body">
-${bodyHtml}
-  </main>
-
-  <footer class="pdf-footer">
-    مذكرة مشروع · ${site} · ${projectName}
-  </footer>
-`
-}
-
-function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: string, siteName: string) {
-  const title = escapeHtml(meta.title)
-  const projectName = escapeHtml(meta.projectName)
-  const projectId = escapeHtml(meta.projectId)
-  const site = escapeHtml(siteName)
-  const exported = escapeHtml(exportedAt)
+function buildSharedStyles() {
   const fontRegular = escapeHtml(resolvePublicAssetUrl('/fonts/Tajawal-Regular.ttf'))
   const fontBold = escapeHtml(resolvePublicAssetUrl('/fonts/Tajawal-Bold.ttf'))
 
-  return `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${title}</title>
-  <meta name="project-name" content="${projectName}" />
-  <meta name="project-id" content="${projectId}" />
-  <meta name="site-name" content="${site}" />
-  <meta name="exported-at" content="${exported}" />
-  <style>
+  return `
     @font-face {
       font-family: 'Tajawal';
       src: url('${fontRegular}') format('truetype');
@@ -227,8 +153,8 @@ function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: str
       background: #ffffff;
     }
     body {
-      width: 794px;
-      padding: 36px 48px 48px;
+      width: ${PDF_PAGE_WIDTH_PX}px;
+      padding: 0 48px;
       font-family: 'Tajawal', 'Segoe UI', Tahoma, Arial, sans-serif;
       font-size: 11pt;
       line-height: 1.55;
@@ -236,21 +162,40 @@ function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: str
       direction: rtl;
       text-align: right;
       -webkit-font-smoothing: antialiased;
+      letter-spacing: normal;
+      word-spacing: normal;
+    }
+
+    .ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      text-align: left;
+      display: inline-block;
+    }
+    .rtl {
+      direction: rtl;
+      unicode-bidi: isolate;
+      text-align: right;
+      display: inline-block;
+    }
+    .sep {
+      margin-inline: 6px;
+      color: ${PDF_FAINT};
     }
 
     .brand-bar {
       display: flex;
-      flex-direction: row-reverse;
+      flex-direction: row;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-start;
       gap: 12px;
-      margin-bottom: 18px;
-      padding-bottom: 12px;
+      padding: 8px 0 12px;
       border-bottom: 1px solid ${PDF_LINE};
+      background: #ffffff;
     }
     .brand-left {
       display: flex;
-      flex-direction: row-reverse;
+      flex-direction: row;
       align-items: center;
       gap: 10px;
       min-width: 0;
@@ -266,38 +211,37 @@ function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: str
       font-size: 10.5pt;
       font-weight: 700;
       color: ${PDF_BRAND};
-      line-height: 1.3;
+      line-height: 1.35;
     }
     .brand-sub {
-      margin-top: 2px;
+      margin-top: 3px;
       font-size: 8pt;
       color: ${PDF_MUTED};
-      line-height: 1.3;
+      line-height: 1.4;
     }
-
     .doc-header {
-      margin-bottom: 18px;
-      padding-bottom: 14px;
+      margin: 0 0 18px;
+      padding: 0 0 14px;
       border-bottom: 1.5px solid ${PDF_BRAND};
     }
     .doc-label {
-      margin: 0 0 6px;
+      margin: 0 0 8px;
       font-size: 8pt;
       font-weight: 700;
-      letter-spacing: 0.02em;
       color: ${PDF_BRAND};
+      line-height: 1.4;
     }
     .doc-title {
-      margin: 0 0 16px;
+      margin: 0 0 18px;
       font-size: 20pt;
       font-weight: 700;
-      line-height: 1.3;
+      line-height: 1.35;
       color: ${PDF_INK};
     }
 
     .meta {
       display: grid;
-      gap: 6px;
+      gap: 8px;
       margin: 0;
       padding: 12px 14px;
       border: 1px solid ${PDF_LINE};
@@ -307,18 +251,27 @@ function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: str
     .meta-row {
       display: grid;
       grid-template-columns: 7.5rem 1fr;
-      gap: 8px 12px;
-      align-items: baseline;
+      gap: 6px 12px;
+      align-items: center;
+      min-height: 1.4em;
+    }
+    .meta-row:first-child,
+    .meta-row:last-child {
+      margin: 0;
     }
     .meta dt {
       margin: 0;
+      padding: 0;
       font-size: 9pt;
       font-weight: 700;
+      line-height: 1.4;
       color: ${PDF_BRAND};
     }
     .meta dd {
       margin: 0;
+      padding: 0;
       font-size: 9.5pt;
+      line-height: 1.4;
       color: ${PDF_MUTED};
       overflow-wrap: anywhere;
     }
@@ -326,17 +279,17 @@ function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: str
     .note-body {
       color: ${PDF_BODY};
       font-size: 10.5pt;
-      line-height: 1.6;
+      line-height: 1.65;
     }
     .note-body > *:first-child { margin-top: 0; }
     .note-body > *:last-child { margin-bottom: 0; }
     .note-body :is(h1, h2, h3) {
       color: ${PDF_BRAND};
       font-weight: 700;
-      line-height: 1.35;
+      line-height: 1.4;
       border-bottom: 0.8px solid ${PDF_LINE};
-      padding-bottom: 5px;
-      margin: 18px 0 10px;
+      padding-bottom: 10px;
+      margin: 22px 0 16px;
     }
     .note-body h1 { font-size: 16pt; }
     .note-body h2 { font-size: 13.5pt; }
@@ -403,20 +356,212 @@ function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: str
     }
 
     .pdf-footer {
-      margin-top: 28px;
-      padding-top: 10px;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0 4px;
       border-top: 1px solid ${PDF_LINE};
+      background: #ffffff;
       font-size: 8pt;
       color: ${PDF_FAINT};
-      text-align: center;
+      line-height: 1.4;
     }
+    .pdf-footer-meta {
+      min-width: 0;
+      flex: 1;
+      text-align: right;
+    }
+    .pdf-footer-page {
+      flex-shrink: 0;
+      direction: ltr;
+      unicode-bidi: isolate;
+      text-align: left;
+      font-variant-numeric: tabular-nums;
+      color: ${PDF_MUTED};
+    }
+  `
+}
+
+function buildBrandBarHtml(siteName: string) {
+  const site = escapeHtml(siteName)
+  const organization = escapeHtml(ORGANIZATION_NAME)
+  const logoUrl = escapeHtml(resolvePublicAssetUrl('/square_logo.svg'))
+
+  return `
+  <header class="brand-bar">
+    <div class="brand-left">
+      <img class="brand-logo" src="${logoUrl}" alt="" width="28" height="28" />
+      <div class="brand-text">
+        <div class="brand-title"><span class="rtl">${site}</span></div>
+        <div class="brand-sub">
+          <span class="rtl">${organization}</span><span class="sep">·</span><span class="ltr">Project Note</span>
+        </div>
+      </div>
+    </div>
+  </header>
+`
+}
+
+function buildDocAndBodyHtml(
+  meta: NoteDownloadMeta,
+  bodyHtml: string,
+  exportedAt: string,
+  siteName: string,
+) {
+  const title = escapeHtml(meta.title)
+  const projectName = escapeHtml(meta.projectName)
+  const projectId = escapeHtml(meta.projectId)
+  const site = escapeHtml(siteName)
+  const exported = escapeHtml(exportedAt)
+
+  return `
+  <header class="doc-header">
+    <p class="doc-label">
+      <span class="rtl">مذكرة مشروع</span><span class="sep">/</span><span class="ltr">Project Note</span>
+    </p>
+    <h1 class="doc-title"><span class="rtl">${title}</span></h1>
+    <dl class="meta">
+      <div class="meta-row">
+        <dt><span class="rtl">الموقع</span></dt>
+        <dd><span class="rtl">${site}</span></dd>
+      </div>
+      <div class="meta-row">
+        <dt><span class="rtl">المشروع</span></dt>
+        <dd><span class="rtl">${projectName}</span></dd>
+      </div>
+      <div class="meta-row">
+        <dt><span class="rtl">معرّف المشروع</span></dt>
+        <dd><span class="ltr">${projectId}</span></dd>
+      </div>
+      <div class="meta-row">
+        <dt><span class="rtl">تاريخ التصدير</span></dt>
+        <dd><span class="rtl">${exported}</span></dd>
+      </div>
+    </dl>
+  </header>
+
+  <main class="note-body">
+${bodyHtml}
+  </main>
+`
+}
+
+function buildFooterHtml(
+  meta: NoteDownloadMeta,
+  siteName: string,
+  pageNumber?: number,
+  totalPages?: number,
+) {
+  const projectName = escapeHtml(meta.projectName)
+  const site = escapeHtml(siteName)
+  const pageLabel =
+    pageNumber && totalPages
+      ? `<span class="pdf-footer-page">${pageNumber} / ${totalPages}</span>`
+      : `<span class="pdf-footer-page"></span>`
+
+  return `
+  <footer class="pdf-footer">
+    <div class="pdf-footer-meta">
+      <span class="rtl">مذكرة مشروع</span>
+      <span class="sep"> · </span>
+      <span class="rtl">${site}</span>
+      <span class="sep"> · </span>
+      <span class="rtl">${projectName}</span>
+    </div>
+    ${pageLabel}
+  </footer>
+`
+}
+
+function wrapHtmlDocument(title: string, bodyInnerHtml: string, extraBodyStyle = '') {
+  const safeTitle = escapeHtml(title)
+  return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>${safeTitle}</title>
+  <style>${buildSharedStyles()}
+    html, body {
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: visible !important;
+    }
+    body { ${extraBodyStyle} }
+    #pdf-root {
+      display: block;
+      width: ${PDF_PAGE_WIDTH_PX}px;
+      height: auto;
+      min-height: 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="pdf-root">
+${bodyInnerHtml}
+  </div>
+</body>
+</html>`
+}
+
+function buildHtmlDocumentBody(
+  meta: NoteDownloadMeta,
+  bodyHtml: string,
+  exportedAt: string,
+  siteName: string,
+) {
+  return `
+${buildBrandBarHtml(siteName)}
+${buildDocAndBodyHtml(meta, bodyHtml, exportedAt, siteName)}
+${buildFooterHtml(meta, siteName)}
+`
+}
+
+function buildHtmlFile(meta: NoteDownloadMeta, bodyHtml: string, exportedAt: string, siteName: string) {
+  const title = escapeHtml(meta.title)
+  const projectName = escapeHtml(meta.projectName)
+  const projectId = escapeHtml(meta.projectId)
+  const site = escapeHtml(siteName)
+  const exported = escapeHtml(exportedAt)
+
+  return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${title}</title>
+  <meta name="project-name" content="${projectName}" />
+  <meta name="project-id" content="${projectId}" />
+  <meta name="site-name" content="${site}" />
+  <meta name="exported-at" content="${exported}" />
+  <style>${buildSharedStyles()}
+    body { padding-top: 36px; padding-bottom: 48px; }
+    .brand-bar { margin-bottom: 18px; }
+    .pdf-footer { margin-top: 28px; }
   </style>
 </head>
 <body>
 ${buildHtmlDocumentBody(meta, bodyHtml, exportedAt, siteName)}
 </body>
-</html>
-`
+</html>`
+}
+
+function buildMarkdownFile(meta: NoteDownloadMeta, body: string, exportedAt: string, siteName: string) {
+  return [
+    `# ${meta.title}`,
+    '',
+    `**الموقع:** ${siteName}`,
+    '',
+    `**المشروع:** ${meta.projectName}`,
+    '',
+    `**معرّف المشروع:** \`${meta.projectId}\``,
+    '',
+    `**تاريخ التصدير:** ${exportedAt}`,
+    '',
+    body,
+    '',
+  ].join('\n')
 }
 
 function buildTextFile(meta: NoteDownloadMeta, body: string, exportedAt: string, siteName: string) {
@@ -438,7 +583,7 @@ export function buildNoteDownloadContent(
   format: Exclude<NoteDownloadFormat, 'pdf'>,
 ) {
   const siteName = meta.siteName?.trim() || SITE_NAME
-  const exportedAt = new Date().toISOString()
+  const exportedAt = formatExportedAt()
   const bodies = resolveBodies(content, meta.contentType)
 
   switch (format) {
@@ -470,12 +615,12 @@ function waitForNextPaint() {
   })
 }
 
-function loadIframeDocument(html: string) {
+function loadIframeDocument(html: string, heightPx = 80) {
   return new Promise<HTMLIFrameElement>((resolve, reject) => {
     const iframe = document.createElement('iframe')
     iframe.setAttribute('aria-hidden', 'true')
-    iframe.style.cssText =
-      'position:fixed;left:0;top:0;width:794px;height:1123px;border:0;opacity:1;pointer-events:none;z-index:2147483646;background:#fff;'
+    // Start short so scrollHeight reflects content, not a full A4 frame.
+    iframe.style.cssText = `position:fixed;left:0;top:0;width:${PDF_PAGE_WIDTH_PX}px;height:${heightPx}px;border:0;opacity:1;pointer-events:none;z-index:2147483646;background:#fff;`
 
     const onError = () => {
       cleanup()
@@ -512,33 +657,33 @@ function loadIframeDocument(html: string) {
 
 async function waitForDocumentAssets(doc: Document) {
   const fontReady =
-    'fonts' in doc && doc.fonts
-      ? doc.fonts.ready.catch(() => undefined)
-      : Promise.resolve()
+    'fonts' in doc && doc.fonts ? doc.fonts.ready.catch(() => undefined) : Promise.resolve()
 
   const images = Array.from(doc.images ?? [])
   await Promise.all([
     fontReady,
-    ...images.map(
-      (image) =>
-        image.complete
-          ? Promise.resolve()
-          : new Promise<void>((resolve) => {
-              image.addEventListener('load', () => resolve(), { once: true })
-              image.addEventListener('error', () => resolve(), { once: true })
-            }),
+    ...images.map((image) =>
+      image.complete
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            image.addEventListener('load', () => resolve(), { once: true })
+            image.addEventListener('error', () => resolve(), { once: true })
+          }),
     ),
   ])
 }
 
-async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
-  const siteName = meta.siteName?.trim() || SITE_NAME
-  const exportedAt = new Date().toISOString()
-  const bodies = resolveBodies(content, meta.contentType)
-  const filename = buildNoteDownloadFilename(meta, 'pdf')
-  const html = buildHtmlFile(meta, bodies.html, exportedAt, siteName)
+function measurePdfRootHeight(doc: Document) {
+  const root = doc.getElementById('pdf-root') ?? doc.body
+  const rect = root.getBoundingClientRect()
+  const measured = Math.ceil(
+    Math.max(rect.height, root.scrollHeight, (root as HTMLElement).offsetHeight, 1),
+  )
+  return Math.max(measured, 1)
+}
 
-  const iframe = await loadIframeDocument(html)
+async function renderHtmlToCanvas(html: string) {
+  const iframe = await loadIframeDocument(html, 80)
   const doc = iframe.contentDocument
 
   try {
@@ -550,24 +695,38 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
     await waitForNextPaint()
     await new Promise((resolve) => window.setTimeout(resolve, 120))
 
-    const contentHeight = Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight, 1123)
-    iframe.style.height = `${contentHeight}px`
+    // Shrink-wrap to actual content height (avoids capturing a full blank A4 page).
+    doc.documentElement.style.height = 'auto'
+    doc.body.style.height = 'auto'
+    let contentHeight = measurePdfRootHeight(doc)
+    iframe.style.height = `${contentHeight + 8}px`
+    await waitForNextPaint()
+    contentHeight = measurePdfRootHeight(doc)
+    iframe.style.height = `${contentHeight + 8}px`
 
-    const source = doc.body
-    const canvas = await html2canvas(source, {
+    const root = doc.getElementById('pdf-root') ?? doc.body
+    const canvas = await html2canvas(root, {
       scale: 2,
       useCORS: true,
       allowTaint: true,
       backgroundColor: '#ffffff',
       logging: false,
       imageTimeout: 1500,
-      windowWidth: 794,
-      width: 794,
-      onclone: (_clonedDoc, element) => {
-        element.style.width = '794px'
+      windowWidth: PDF_PAGE_WIDTH_PX,
+      width: PDF_PAGE_WIDTH_PX,
+      height: contentHeight,
+      scrollX: 0,
+      scrollY: 0,
+      onclone: (clonedDoc, element) => {
+        element.style.width = `${PDF_PAGE_WIDTH_PX}px`
+        element.style.height = 'auto'
         element.style.margin = '0'
         element.style.background = '#ffffff'
         element.style.color = PDF_INK
+        const clonedHtml = clonedDoc.documentElement
+        const clonedBody = clonedDoc.body
+        clonedHtml.style.height = 'auto'
+        clonedBody.style.height = 'auto'
       },
     })
 
@@ -575,30 +734,139 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
       throw new Error('PDF canvas was empty')
     }
 
-    const imageData = canvas.toDataURL('image/png')
-    const pdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' })
-    const pageWidth = pdf.internal.pageSize.getWidth()
-    const pageHeight = pdf.internal.pageSize.getHeight()
-    const imgWidth = pageWidth
-    const imgHeight = (canvas.height * imgWidth) / canvas.width
-
-    let remaining = imgHeight
-    let position = 0
-
-    pdf.addImage(imageData, 'PNG', 0, position, imgWidth, imgHeight)
-    remaining -= pageHeight
-
-    while (remaining > 1) {
-      position -= pageHeight
-      pdf.addPage()
-      pdf.addImage(imageData, 'PNG', 0, position, imgWidth, imgHeight)
-      remaining -= pageHeight
-    }
-
-    pdf.save(filename)
+    return canvas
   } finally {
     iframe.remove()
   }
+}
+
+async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
+  const siteName = meta.siteName?.trim() || SITE_NAME
+  const exportedAt = formatExportedAt()
+  const bodies = resolveBodies(content, meta.contentType)
+  const filename = buildNoteDownloadFilename(meta, 'pdf')
+
+  const headerHtml = wrapHtmlDocument(
+    meta.title,
+    buildBrandBarHtml(siteName),
+    'padding-top: 8px; padding-bottom: 0;',
+  )
+  const contentHtml = wrapHtmlDocument(
+    meta.title,
+    buildDocAndBodyHtml(meta, bodies.html, exportedAt, siteName),
+    'padding-top: 16px; padding-bottom: 8px;',
+  )
+
+  const footerProbeHtml = wrapHtmlDocument(
+    meta.title,
+    buildFooterHtml(meta, siteName, 1, 1),
+    'padding-top: 0; padding-bottom: 0;',
+  )
+
+  const [headerCanvas, contentCanvas, footerProbeCanvas] = await Promise.all([
+    renderHtmlToCanvas(headerHtml),
+    renderHtmlToCanvas(contentHtml),
+    renderHtmlToCanvas(footerProbeHtml),
+  ])
+
+  const pdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' })
+  const pageWidth = pdf.internal.pageSize.getWidth()
+  const pageHeight = pdf.internal.pageSize.getHeight()
+
+  const marginX = 0
+  const marginTop = 24
+  const marginBottom = 28
+  const gapAfterHeader = 12
+  const gapBeforeFooter = 10
+  const minContentWindow = 160
+
+  const headerWidth = pageWidth - marginX * 2
+  let headerHeight = (headerCanvas.height * headerWidth) / headerCanvas.width
+  const contentWidth = pageWidth - marginX * 2
+  const contentFullHeight = (contentCanvas.height * contentWidth) / contentCanvas.width
+  const footerWidth = pageWidth - marginX * 2
+  let footerHeight = (footerProbeCanvas.height * footerWidth) / footerProbeCanvas.width
+
+  // Guard against oversized chrome (bad capture used to leave ~1pt of content → thousands of pages).
+  const maxChrome =
+    pageHeight - marginTop - marginBottom - minContentWindow - gapAfterHeader - gapBeforeFooter
+  if (headerHeight + footerHeight > maxChrome) {
+    const scale = maxChrome / Math.max(headerHeight + footerHeight, 1)
+    headerHeight *= scale
+    footerHeight *= scale
+  }
+
+  const contentWindowHeight = Math.max(
+    minContentWindow,
+    pageHeight - marginTop - headerHeight - gapAfterHeader - gapBeforeFooter - footerHeight - marginBottom,
+  )
+
+  const totalPages = Math.max(1, Math.ceil(contentFullHeight / contentWindowHeight))
+  if (totalPages > 200) {
+    throw new Error('PDF page count looks invalid. Try exporting again.')
+  }
+
+  const headerData = headerCanvas.toDataURL('image/png')
+  const pxPerPt = contentCanvas.height / Math.max(contentFullHeight, 1)
+  const windowPx = Math.max(1, Math.floor(contentWindowHeight * pxPerPt))
+
+  for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
+    if (pageIndex > 0) {
+      pdf.addPage()
+    }
+
+    const pageNumber = pageIndex + 1
+    let y = marginTop
+
+    pdf.addImage(headerData, 'PNG', marginX, y, headerWidth, headerHeight)
+    y += headerHeight + gapAfterHeader
+
+    const sourceY = Math.min(pageIndex * windowPx, contentCanvas.height)
+    const sourceHeight = Math.min(windowPx, Math.max(0, contentCanvas.height - sourceY))
+    const drawHeight = (sourceHeight * contentWidth) / contentCanvas.width
+
+    if (sourceHeight > 0) {
+      const pageSlice = document.createElement('canvas')
+      pageSlice.width = contentCanvas.width
+      pageSlice.height = Math.max(1, Math.ceil(sourceHeight))
+      const ctx = pageSlice.getContext('2d')
+      if (ctx) {
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, pageSlice.width, pageSlice.height)
+        ctx.drawImage(
+          contentCanvas,
+          0,
+          sourceY,
+          contentCanvas.width,
+          sourceHeight,
+          0,
+          0,
+          contentCanvas.width,
+          sourceHeight,
+        )
+        pdf.addImage(pageSlice.toDataURL('image/png'), 'PNG', marginX, y, contentWidth, drawHeight)
+      }
+    }
+
+    const footerHtml = wrapHtmlDocument(
+      meta.title,
+      buildFooterHtml(meta, siteName, pageNumber, totalPages),
+      'padding-top: 0; padding-bottom: 0;',
+    )
+    const footerCanvas = await renderHtmlToCanvas(footerHtml)
+    const footerY = pageHeight - marginBottom - footerHeight
+
+    pdf.addImage(
+      footerCanvas.toDataURL('image/png'),
+      'PNG',
+      marginX,
+      footerY,
+      footerWidth,
+      footerHeight,
+    )
+  }
+
+  pdf.save(filename)
 }
 
 export async function downloadNoteFile(
