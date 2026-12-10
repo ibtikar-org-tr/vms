@@ -894,14 +894,21 @@ async function renderHtmlToCanvas(html: string, options?: { collectBreaks?: bool
     // Shrink-wrap to actual content height (avoids capturing a full blank A4 page).
     doc.documentElement.style.height = 'auto'
     doc.body.style.height = 'auto'
+
+    const root = (doc.getElementById('pdf-root') ?? doc.body) as HTMLElement
+    // Extra bottom room so descenders / last line aren't clipped by html2canvas.
+    root.style.paddingBottom = '36px'
+
     let contentHeight = measurePdfRootHeight(doc)
     iframe.style.height = `${contentHeight + 8}px`
     await waitForNextPaint()
     contentHeight = measurePdfRootHeight(doc)
     iframe.style.height = `${contentHeight + 8}px`
 
-    const root = (doc.getElementById('pdf-root') ?? doc.body) as HTMLElement
     const lineBoxesCss = options?.collectBreaks ? collectLineBoxesCss(root) : []
+    const layoutHeight = Math.max(contentHeight, Math.ceil(root.getBoundingClientRect().height))
+    // Use a buffer — a tight height clips the final line/descenders.
+    const captureHeight = layoutHeight + 8
 
     const canvas = await html2canvas(root, {
       scale: PDF_CAPTURE_SCALE,
@@ -912,13 +919,14 @@ async function renderHtmlToCanvas(html: string, options?: { collectBreaks?: bool
       imageTimeout: 1500,
       windowWidth: PDF_PAGE_WIDTH_PX,
       width: PDF_PAGE_WIDTH_PX,
-      height: contentHeight,
+      height: captureHeight,
       scrollX: 0,
       scrollY: 0,
       onclone: (clonedDoc, element) => {
         element.style.width = `${PDF_PAGE_WIDTH_PX}px`
         element.style.height = 'auto'
         element.style.margin = '0'
+        element.style.paddingBottom = '36px'
         element.style.background = '#ffffff'
         element.style.color = PDF_INK
         const clonedHtml = clonedDoc.documentElement
@@ -933,7 +941,7 @@ async function renderHtmlToCanvas(html: string, options?: { collectBreaks?: bool
     }
 
     // Map DOM line boxes into the captured canvas coordinate space.
-    const scaleY = canvas.height / Math.max(contentHeight, 1)
+    const scaleY = canvas.height / Math.max(captureHeight, 1)
     const lines = scaleLineBoxes(lineBoxesCss, scaleY, canvas.height)
 
     return { canvas, lines }
@@ -956,7 +964,7 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
   const contentHtml = wrapHtmlDocument(
     meta.title,
     buildDocAndBodyHtml(meta, bodies.html, exportedAt, siteName),
-    'padding-top: 16px; padding-bottom: 8px;',
+    'padding-top: 16px; padding-bottom: 28px;',
   )
 
   const footerProbeHtml = wrapHtmlDocument(
@@ -1003,9 +1011,17 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
     footerHeight *= scale
   }
 
+  // Keep a little slack so the last content line never sits under the footer.
   const contentWindowHeight = Math.max(
     minContentWindow,
-    pageHeight - marginTop - headerHeight - gapAfterHeader - gapBeforeFooter - footerHeight - marginBottom,
+    pageHeight -
+      marginTop -
+      headerHeight -
+      gapAfterHeader -
+      gapBeforeFooter -
+      footerHeight -
+      marginBottom -
+      14,
   )
 
   const pxPerPt = contentCanvas.height / Math.max(contentFullHeight, 1)
@@ -1016,9 +1032,52 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
     contentCapture.lines,
     contentCanvas,
   )
-  const totalPages = pageSlices.length
 
   const headerData = headerCanvas.toDataURL('image/png')
+  const contentBottomLimit = pageHeight - marginBottom - footerHeight - gapBeforeFooter
+
+  // If any planned slice would draw under the footer, split the overflow onto the next page.
+  const fittedSlices: Array<{ sourceY: number; sourceHeight: number }> = []
+  for (const slice of pageSlices) {
+    let sourceY = slice.sourceY
+    let remaining = slice.sourceHeight
+
+    while (remaining > 0) {
+      const naturalDrawHeight = (remaining * contentWidth) / contentCanvas.width
+      const contentTop = marginTop + headerHeight + gapAfterHeader
+      if (contentTop + naturalDrawHeight <= contentBottomLimit + 0.5) {
+        fittedSlices.push({ sourceY, sourceHeight: remaining })
+        break
+      }
+
+      const allowedDrawHeight = Math.max(1, contentBottomLimit - contentTop)
+      const allowedSourceHeight = Math.max(
+        1,
+        Math.floor((allowedDrawHeight * contentCanvas.width) / contentWidth),
+      )
+      const idealEnd = sourceY + Math.min(remaining, allowedSourceHeight)
+      const snappedEnd = choosePageBreakY(
+        idealEnd,
+        sourceY + remaining,
+        sourceY,
+        contentCapture.lines,
+        contentCanvas,
+      )
+      let take = Math.max(1, Math.min(remaining, snappedEnd - sourceY))
+      if (take >= remaining) {
+        take = Math.min(remaining, allowedSourceHeight)
+      }
+      fittedSlices.push({ sourceY, sourceHeight: take })
+      sourceY += take
+      remaining -= take
+
+      if (fittedSlices.length > 200) {
+        throw new Error('PDF page count looks invalid. Try exporting again.')
+      }
+    }
+  }
+
+  const totalPages = fittedSlices.length
 
   for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
     if (pageIndex > 0) {
@@ -1026,7 +1085,7 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
     }
 
     const pageNumber = pageIndex + 1
-    const slice = pageSlices[pageIndex]
+    const slice = fittedSlices[pageIndex]
     if (!slice) {
       continue
     }
