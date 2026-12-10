@@ -682,7 +682,203 @@ function measurePdfRootHeight(doc: Document) {
   return Math.max(measured, 1)
 }
 
-async function renderHtmlToCanvas(html: string) {
+const PDF_CAPTURE_SCALE = 2
+
+interface PdfLineBox {
+  top: number
+  bottom: number
+}
+
+/** CSS-pixel line boxes relative to root — used to avoid cutting through a visual line. */
+function collectLineBoxesCss(root: HTMLElement): PdfLineBox[] {
+  const rootRect = root.getBoundingClientRect()
+  const lines: PdfLineBox[] = []
+  const seen = new Set<string>()
+
+  const pushLine = (topCss: number, bottomCss: number) => {
+    if (!(bottomCss > topCss + 1)) {
+      return
+    }
+    const top = Math.round(topCss)
+    const bottom = Math.round(bottomCss)
+    const key = `${top}:${bottom}`
+    if (seen.has(key)) {
+      return
+    }
+    seen.add(key)
+    lines.push({ top, bottom })
+  }
+
+  // Block boxes (title/meta/sections) — safe to break before/after.
+  for (const el of root.querySelectorAll(
+    '.doc-header, .meta, .meta-row, .note-body > *, .note-body li, .note-body tr, .note-body hr',
+  )) {
+    const rect = el.getBoundingClientRect()
+    pushLine(rect.top - rootRect.top, rect.bottom - rootRect.top)
+  }
+
+  // Actual text line boxes (this is what fixes mid-line page splits).
+  const ownerDoc = root.ownerDocument
+  const walker = ownerDoc.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let textNode = walker.nextNode()
+  while (textNode) {
+    const value = textNode.textContent ?? ''
+    if (value.trim()) {
+      const range = ownerDoc.createRange()
+      range.selectNodeContents(textNode)
+      const rects = range.getClientRects()
+      for (let i = 0; i < rects.length; i += 1) {
+        const rect = rects.item(i)
+        if (!rect || rect.height < 1 || rect.width < 1) {
+          continue
+        }
+        pushLine(rect.top - rootRect.top, rect.bottom - rootRect.top)
+      }
+      range.detach?.()
+    }
+    textNode = walker.nextNode()
+  }
+
+  return lines.sort((a, b) => a.top - b.top || a.bottom - b.bottom)
+}
+
+function scaleLineBoxes(lines: PdfLineBox[], scaleY: number, canvasHeight: number): PdfLineBox[] {
+  return lines
+    .map((line) => ({
+      top: Math.max(0, Math.min(canvasHeight, Math.round(line.top * scaleY))),
+      bottom: Math.max(0, Math.min(canvasHeight, Math.round(line.bottom * scaleY))),
+    }))
+    .filter((line) => line.bottom > line.top)
+}
+
+/** Find a white/gap row between ink bands near the preferred cut. */
+function findInterLineGap(canvas: HTMLCanvasElement, preferredY: number, minY: number, maxY: number) {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) {
+    return preferredY
+  }
+
+  const width = canvas.width
+  const sampleWidth = Math.min(width, 700)
+  const x0 = Math.floor((width - sampleWidth) / 2)
+  const threshold = Math.max(3, Math.floor(sampleWidth * 0.01))
+
+  const rowHasInk = (y: number) => {
+    const clamped = Math.max(0, Math.min(canvas.height - 1, Math.round(y)))
+    const data = ctx.getImageData(x0, clamped, sampleWidth, 1).data
+    let ink = 0
+    for (let i = 0; i < data.length; i += 16) {
+      const r = data[i] ?? 255
+      const g = data[i + 1] ?? 255
+      const b = data[i + 2] ?? 255
+      if (r < 248 || g < 248 || b < 248) {
+        ink += 1
+        if (ink >= threshold) {
+          return true
+        }
+      }
+    }
+    return false
+  }
+
+  const start = Math.max(minY, Math.min(preferredY, maxY))
+
+  // Walk upward: first transition from ink → gap, then keep going through the gap
+  // and stop at the top of that gap (so the incomplete line moves to the next page).
+  let y = start
+  while (y > minY && !rowHasInk(y)) {
+    y -= 1
+  }
+  while (y > minY && rowHasInk(y)) {
+    y -= 1
+  }
+  // y is now in a gap (or minY). Move to the bottom edge of this gap / top of next ink.
+  let gapY = y
+  while (gapY > minY && !rowHasInk(gapY)) {
+    gapY -= 1
+  }
+  const candidate = Math.min(start, Math.max(minY + 1, gapY + 1))
+  return candidate
+}
+
+/**
+ * Choose a cut Y so we never bisect a line box:
+ * if the ideal cut lands inside a line, break at that line's top (whole line goes to next page).
+ */
+function choosePageBreakY(
+  idealEnd: number,
+  contentHeight: number,
+  minY: number,
+  lines: PdfLineBox[],
+  canvas: HTMLCanvasElement,
+) {
+  if (idealEnd >= contentHeight - 1) {
+    return contentHeight
+  }
+
+  const minAdvance = Math.max(24, Math.floor((idealEnd - minY) * 0.12))
+  const earliest = minY + minAdvance
+
+  // Ideal cut goes through a line → move that whole line to the next page.
+  const pierced = lines.find((line) => line.top < idealEnd && line.bottom > idealEnd)
+  if (pierced && pierced.top > earliest) {
+    return pierced.top
+  }
+
+  // Otherwise end the page after the last line that fully fits.
+  let lastFull: PdfLineBox | null = null
+  for (const line of lines) {
+    if (line.top >= earliest && line.bottom <= idealEnd) {
+      lastFull = line
+    }
+  }
+
+  if (lastFull) {
+    const full = lastFull
+    const following = lines.find((line) => line.top >= full.bottom - 1 && line.top > full.top)
+    if (following) {
+      return following.top
+    }
+    return Math.min(idealEnd, full.bottom)
+  }
+
+  const gap = findInterLineGap(canvas, idealEnd, earliest, idealEnd)
+  return gap > minY ? gap : idealEnd
+}
+
+function planContentPageSlices(
+  contentHeight: number,
+  windowPx: number,
+  lines: PdfLineBox[],
+  canvas: HTMLCanvasElement,
+) {
+  const slices: Array<{ sourceY: number; sourceHeight: number }> = []
+  let y = 0
+
+  while (y < contentHeight - 1) {
+    const idealEnd = Math.min(y + windowPx, contentHeight)
+    let end =
+      idealEnd >= contentHeight
+        ? contentHeight
+        : choosePageBreakY(idealEnd, contentHeight, y, lines, canvas)
+
+    // Hard guarantee: never stall pagination.
+    if (end <= y) {
+      end = Math.min(contentHeight, y + Math.max(1, windowPx))
+    }
+
+    slices.push({ sourceY: y, sourceHeight: end - y })
+    y = end
+
+    if (slices.length > 200) {
+      throw new Error('PDF page count looks invalid. Try exporting again.')
+    }
+  }
+
+  return slices.length > 0 ? slices : [{ sourceY: 0, sourceHeight: Math.max(1, contentHeight) }]
+}
+
+async function renderHtmlToCanvas(html: string, options?: { collectBreaks?: boolean }) {
   const iframe = await loadIframeDocument(html, 80)
   const doc = iframe.contentDocument
 
@@ -704,9 +900,11 @@ async function renderHtmlToCanvas(html: string) {
     contentHeight = measurePdfRootHeight(doc)
     iframe.style.height = `${contentHeight + 8}px`
 
-    const root = doc.getElementById('pdf-root') ?? doc.body
+    const root = (doc.getElementById('pdf-root') ?? doc.body) as HTMLElement
+    const lineBoxesCss = options?.collectBreaks ? collectLineBoxesCss(root) : []
+
     const canvas = await html2canvas(root, {
-      scale: 2,
+      scale: PDF_CAPTURE_SCALE,
       useCORS: true,
       allowTaint: true,
       backgroundColor: '#ffffff',
@@ -734,7 +932,11 @@ async function renderHtmlToCanvas(html: string) {
       throw new Error('PDF canvas was empty')
     }
 
-    return canvas
+    // Map DOM line boxes into the captured canvas coordinate space.
+    const scaleY = canvas.height / Math.max(contentHeight, 1)
+    const lines = scaleLineBoxes(lineBoxesCss, scaleY, canvas.height)
+
+    return { canvas, lines }
   } finally {
     iframe.remove()
   }
@@ -763,11 +965,15 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
     'padding-top: 0; padding-bottom: 0;',
   )
 
-  const [headerCanvas, contentCanvas, footerProbeCanvas] = await Promise.all([
+  const [headerCapture, contentCapture, footerProbeCapture] = await Promise.all([
     renderHtmlToCanvas(headerHtml),
-    renderHtmlToCanvas(contentHtml),
+    renderHtmlToCanvas(contentHtml, { collectBreaks: true }),
     renderHtmlToCanvas(footerProbeHtml),
   ])
+
+  const headerCanvas = headerCapture.canvas
+  const contentCanvas = contentCapture.canvas
+  const footerProbeCanvas = footerProbeCapture.canvas
 
   const pdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' })
   const pageWidth = pdf.internal.pageSize.getWidth()
@@ -802,14 +1008,17 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
     pageHeight - marginTop - headerHeight - gapAfterHeader - gapBeforeFooter - footerHeight - marginBottom,
   )
 
-  const totalPages = Math.max(1, Math.ceil(contentFullHeight / contentWindowHeight))
-  if (totalPages > 200) {
-    throw new Error('PDF page count looks invalid. Try exporting again.')
-  }
-
-  const headerData = headerCanvas.toDataURL('image/png')
   const pxPerPt = contentCanvas.height / Math.max(contentFullHeight, 1)
   const windowPx = Math.max(1, Math.floor(contentWindowHeight * pxPerPt))
+  const pageSlices = planContentPageSlices(
+    contentCanvas.height,
+    windowPx,
+    contentCapture.lines,
+    contentCanvas,
+  )
+  const totalPages = pageSlices.length
+
+  const headerData = headerCanvas.toDataURL('image/png')
 
   for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
     if (pageIndex > 0) {
@@ -817,13 +1026,17 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
     }
 
     const pageNumber = pageIndex + 1
+    const slice = pageSlices[pageIndex]
+    if (!slice) {
+      continue
+    }
+
     let y = marginTop
 
     pdf.addImage(headerData, 'PNG', marginX, y, headerWidth, headerHeight)
     y += headerHeight + gapAfterHeader
 
-    const sourceY = Math.min(pageIndex * windowPx, contentCanvas.height)
-    const sourceHeight = Math.min(windowPx, Math.max(0, contentCanvas.height - sourceY))
+    const { sourceY, sourceHeight } = slice
     const drawHeight = (sourceHeight * contentWidth) / contentCanvas.width
 
     if (sourceHeight > 0) {
@@ -854,7 +1067,7 @@ async function downloadNotePdf(meta: NoteDownloadMeta, content: string) {
       buildFooterHtml(meta, siteName, pageNumber, totalPages),
       'padding-top: 0; padding-bottom: 0;',
     )
-    const footerCanvas = await renderHtmlToCanvas(footerHtml)
+    const footerCanvas = (await renderHtmlToCanvas(footerHtml)).canvas
     const footerY = pageHeight - marginBottom - footerHeight
 
     pdf.addImage(
