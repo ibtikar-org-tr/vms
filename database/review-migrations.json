@@ -1,0 +1,5 @@
+{
+  "MEMBERS_DB": ["database/members/migrations/2026_12_13_1_membership_sequence_watermarks.sql"],
+  "VMS_DB": [],
+  "VMS_LOGS_DB": []
+}

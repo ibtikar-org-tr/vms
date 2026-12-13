@@ -43,6 +43,12 @@ jobs:
           VITE_CAREER_URL: /review-service-unavailable/career
           VITE_KITCHEN_URL: /review-service-unavailable/kitchen
       - run: node scripts/review-config.mjs
+      - name: Test additive review migrations against isolated data
+        run: node scripts/verify-review-migrations.mjs
+      - name: Apply pending additive review migrations
+        run: node scripts/migrate-review.mjs --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.REVIEW_CLOUDFLARE_API_TOKEN }}
       - name: Deploy existing isolated review resources
         run: node backend/node_modules/wrangler/bin/wrangler.js deploy --minify --config backend/.wrangler/review/wrangler.json
         env:
