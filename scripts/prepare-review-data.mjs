@@ -24,7 +24,8 @@ for (let index = 1; index <= 12; index++) {
   const id = '9901' + String(index).padStart(3, '0');
   const name = index === 1 ? 'مدير نسخة المراجعة' : `عضو مراجعة تجريبي ${index}`;
   members += `\nINSERT INTO users(membership_number,email,password_hash,role,email_verified) VALUES(${quote(id)},${quote(`review${index}@example.invalid`)},${quote(hash)},${quote(index === 1 ? 'admin' : 'member')},1);`;
-  members += `\nINSERT INTO user_info(membership_number,en_name,ar_name,country,city,biography) VALUES(${quote(id)},${quote(`Synthetic Review Member ${index}`)},${quote(name)},'TR','تجربة','حساب وهمي للمراجعة، لا يمثل شخصًا حقيقيًا.');`;
+  // Negative synthetic marker satisfies the existing activation gate; no real bot/account is linked.
+  members += `\nINSERT INTO user_info(membership_number,en_name,ar_name,telegram_id,country,city,biography) VALUES(${quote(id)},${quote(`Synthetic Review Member ${index}`)},${quote(name)},${quote('-review-' + index)},'TR','تجربة','حساب وهمي للمراجعة، لا يمثل شخصًا حقيقيًا.');`;
   members += `\nINSERT INTO user_registration_info(membership_number,interest_in_volunteering) VALUES(${quote(id)},'yes');`;
 }
 let work = read('database/vms/main.sql');

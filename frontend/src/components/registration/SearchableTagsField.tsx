@@ -1,4 +1,4 @@
-import { useLayoutEffect, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import "./searchable-tags.css";
 
@@ -218,7 +218,7 @@ export function SearchableTagsField({
     );
   };
 
-  const updateDropdownPosition = () => {
+  const updateDropdownPosition = useCallback(() => {
     const trigger = triggerRef.current;
     if (!trigger) {
       return;
@@ -262,7 +262,7 @@ export function SearchableTagsField({
         ? previous
         : next,
     );
-  };
+  }, [preferredPlacement]);
 
   useLayoutEffect(() => {
     if (isOpen) {
@@ -270,7 +270,7 @@ export function SearchableTagsField({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       updateDropdownPosition();
     }
-  }, [isOpen, selected.length]);
+  }, [isOpen, selected.length, updateDropdownPosition]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -289,7 +289,7 @@ export function SearchableTagsField({
       window.visualViewport?.removeEventListener("resize", handleWindowChange);
       window.visualViewport?.removeEventListener("scroll", handleWindowChange);
     };
-  }, [isOpen]);
+  }, [isOpen, updateDropdownPosition]);
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {

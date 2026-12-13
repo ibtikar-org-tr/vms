@@ -28,6 +28,14 @@ config.vars.FRONTEND_BASE_URL = url.origin;
 config.vars.CORS_ALLOW_ORIGINS = url.origin;
 config.main = resolve(root, 'backend/src/review-worker.ts');
 config.assets.directory = resolve(root, 'frontend/dist');
+// Matching assets bypass the Worker, so configure their response headers too.
+if (existsSync(config.assets.directory)) {
+  const headersPath = resolve(config.assets.directory, '_headers');
+  const headers = existsSync(headersPath) ? readFileSync(headersPath, 'utf8') : '';
+  if (!headers.includes('X-Robots-Tag: noindex, nofollow')) {
+    writeFileSync(headersPath, headers + '\n/*\n  X-Robots-Tag: noindex, nofollow\n');
+  }
+}
 const output = resolve(root, 'backend/.wrangler/review/wrangler.json');
 mkdirSync(dirname(output), { recursive: true });
 writeFileSync(output, JSON.stringify(config, null, 2) + '\n');
