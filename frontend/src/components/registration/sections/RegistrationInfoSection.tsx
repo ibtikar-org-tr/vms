@@ -29,9 +29,9 @@ export function RegistrationInfoSection({ data, onFieldChange }: RegistrationInf
   const previousVolunteeringValueRef = useRef(data.interestInVolunteering)
   const volunteerCirclePositions = useMemo(
     () =>
-      VOLUNTEER_CIRCLE_STYLES.map(() => ({
-        top: `${Math.floor(Math.random() * 85)}%`,
-        left: `${Math.floor(Math.random() * 85)}%`,
+      VOLUNTEER_CIRCLE_STYLES.map((_, index) => ({
+        top: `${(index * 23 + 7) % 85}%`,
+        left: `${(index * 37 + 11) % 85}%`,
       })),
     [],
   )

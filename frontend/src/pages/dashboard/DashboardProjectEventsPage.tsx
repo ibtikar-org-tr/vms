@@ -69,7 +69,7 @@ export function DashboardProjectEventsPage() {
     return () => {
       controller.abort()
     }
-  }, [projectID])
+  }, [projectID, user?.membershipNumber])
 
   useEffect(() => {
     if (!user) {
@@ -103,7 +103,7 @@ export function DashboardProjectEventsPage() {
 
     const membershipNumber = user.membershipNumber
     return (
-      project.owner === membershipNumber ||
+      project.canManage === true || project.owner === membershipNumber ||
       managerMembershipNumbers.has(membershipNumber) ||
       isAssemblyLeadership
     )

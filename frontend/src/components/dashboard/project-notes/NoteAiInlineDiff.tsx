@@ -1,3 +1,4 @@
+import { safeHtml } from '../../../utils/safe-html'
 import { Check, CheckCheck, Undo2, X, XCircle } from 'lucide-react'
 import {
   composeNoteFromDiffDecisions,
@@ -36,7 +37,7 @@ function toPreviewHtml(content: string, contentType: NoteDiffContentType) {
     return markdownToHtml(content)
   }
 
-  return content.trim() || '<p></p>'
+  return safeHtml(content.trim()) || '<p></p>'
 }
 
 function RichBlock({

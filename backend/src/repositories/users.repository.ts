@@ -19,8 +19,8 @@ export async function getLatestMembershipNumber(
   }
 
   const result = await db
-    .prepare('SELECT membership_number FROM users WHERE membership_number LIKE ?')
-    .bind(`${effectivePrefix}%`)
+    .prepare('SELECT membership_number FROM users WHERE membership_number LIKE ? UNION SELECT membership_number FROM account_deletion_jobs WHERE membership_number LIKE ?')
+    .bind(`${effectivePrefix}%`, `${effectivePrefix}%`)
     .all<{ membership_number: string }>()
 
   let latestMembershipNumber: string | null = null
@@ -62,7 +62,7 @@ export async function getUserByEmail(db: D1DatabaseLike, email: string): Promise
   const normalizedEmail = email.trim().toLowerCase()
 
   return db
-    .prepare('SELECT membership_number, email, password_hash, role, email_verified FROM users WHERE email = ? LIMIT 1')
+    .prepare('SELECT membership_number, email, password_hash, role, email_verified FROM users WHERE email = ? AND NOT EXISTS(SELECT 1 FROM account_deletion_jobs j WHERE j.membership_number=users.membership_number) LIMIT 1')
     .bind(normalizedEmail)
     .first<UserAuthRow>()
 }
@@ -75,7 +75,7 @@ export async function getUserByMembershipNumber(
 
   return db
     .prepare(
-      'SELECT membership_number, email, password_hash, role, email_verified FROM users WHERE membership_number = ? LIMIT 1',
+      'SELECT membership_number, email, password_hash, role, email_verified FROM users WHERE membership_number = ? AND NOT EXISTS(SELECT 1 FROM account_deletion_jobs j WHERE j.membership_number=users.membership_number) LIMIT 1',
     )
     .bind(normalizedMembershipNumber)
     .first<UserAuthRow>()

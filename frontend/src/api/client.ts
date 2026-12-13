@@ -1,3 +1,4 @@
+import { arabicApiError } from '../utils/api-error-message'
 import type { RefreshResponse } from '../types/auth'
 import { clearStoredAuth, getAccessToken, setAccessToken, setStoredUser } from '../utils/auth'
 
@@ -12,7 +13,7 @@ async function parseErrorMessage(response: Response, fallbackMessage: string) {
     if (contentType.includes('application/json')) {
       const body = (await response.json()) as { error?: unknown }
       if (typeof body.error === 'string' && body.error.trim()) {
-        return body.error
+        return arabicApiError(body.error, fallbackMessage)
       }
       return fallbackMessage
     }
@@ -34,7 +35,7 @@ async function refreshSession(): Promise<boolean> {
   }
 
   refreshInFlight = (async () => {
-    const response = await fetch(`${API_BASE}/refresh`, {
+    const response = await localizedFetch(`${API_BASE}/refresh`, {
       method: 'POST',
       credentials: 'include',
     })
@@ -57,13 +58,13 @@ async function refreshSession(): Promise<boolean> {
 }
 
 export async function fetchPublicJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await localizedFetch(`${API_BASE}${path}`, {
     method: 'GET',
     credentials: 'include',
   })
 
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, `Request failed (${response.status})`))
+    throw new Error(await parseErrorMessage(response, 'تعذّر إتمام الطلب. حاول مرة أخرى.'))
   }
 
   return (await response.json()) as T
@@ -81,7 +82,7 @@ export async function apiFetch(path: string, init: RequestInit = {}, retryOnUnau
     headers.set('Content-Type', 'application/json')
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await localizedFetch(`${API_BASE}${path}`, {
     ...init,
     headers,
     credentials: 'include',
@@ -105,7 +106,7 @@ export async function apiFetch(path: string, init: RequestInit = {}, retryOnUnau
 export async function apiGetJson<T>(path: string): Promise<T> {
   const response = await apiFetch(path, { method: 'GET' })
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, `Request failed (${response.status})`))
+    throw new Error(await parseErrorMessage(response, 'تعذّر إتمام الطلب. حاول مرة أخرى.'))
   }
   return (await response.json()) as T
 }
@@ -118,7 +119,7 @@ export async function apiPostJson<TResponse, TPayload>(
   const useAuth = options?.auth !== false
   const response = useAuth
     ? await apiFetch(path, { method: 'POST', body: JSON.stringify(payload) })
-    : await fetch(`${API_BASE}${path}`, {
+    : await localizedFetch(`${API_BASE}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -126,7 +127,7 @@ export async function apiPostJson<TResponse, TPayload>(
       })
 
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, `Request failed (${response.status})`))
+    throw new Error(await parseErrorMessage(response, 'تعذّر إتمام الطلب. حاول مرة أخرى.'))
   }
 
   return (await response.json()) as TResponse
@@ -135,7 +136,7 @@ export async function apiPostJson<TResponse, TPayload>(
 export async function apiPutJson<TResponse, TPayload>(path: string, payload: TPayload): Promise<TResponse> {
   const response = await apiFetch(path, { method: 'PUT', body: JSON.stringify(payload) })
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, `Request failed (${response.status})`))
+    throw new Error(await parseErrorMessage(response, 'تعذّر إتمام الطلب. حاول مرة أخرى.'))
   }
   return (await response.json()) as TResponse
 }
@@ -143,14 +144,14 @@ export async function apiPutJson<TResponse, TPayload>(path: string, payload: TPa
 export async function apiDelete(path: string): Promise<void> {
   const response = await apiFetch(path, { method: 'DELETE' })
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, `Request failed (${response.status})`))
+    throw new Error(await parseErrorMessage(response, 'تعذّر إتمام الطلب. حاول مرة أخرى.'))
   }
 }
 
 export async function apiDownload(path: string): Promise<{ blob: Blob; filename: string | null }> {
   const response = await apiFetch(path, { method: 'GET' })
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, `Request failed (${response.status})`))
+    throw new Error(await parseErrorMessage(response, 'تعذّر إتمام الطلب. حاول مرة أخرى.'))
   }
 
   const disposition = response.headers.get('Content-Disposition')
@@ -169,4 +170,9 @@ export async function logoutRequest() {
   } catch {
     // Local session is already cleared; ignore network errors during logout.
   }
+}
+
+export async function localizedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  try { return await fetch(input, init); }
+  catch (error) { throw new Error(arabicApiError(error instanceof Error ? error.message : null, 'تعذّر الاتصال بالخادم. تحقّق من اتصالك وحاول مجدداً.')); }
 }

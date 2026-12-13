@@ -20,7 +20,7 @@ export const paths = {
   clubEdit: (clubId: string) => `/clubs/${encodeURIComponent(clubId)}/edit`,
   positionEdit: (positionId: string) => `/positions/${encodeURIComponent(positionId)}/edit`,
   profile: '/profile',
+  settings: '/settings',
   agenda: '/agenda',
-  assembly: '/assembly',
   integrations: '/integrations',
 } as const

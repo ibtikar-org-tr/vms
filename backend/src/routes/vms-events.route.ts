@@ -83,7 +83,7 @@ vmsEventsRoute.get('/events/:id/admins', zValidator('param', eventParamsSchema),
     const admins = [
       {
         membershipNumber: managed.event.createdBy,
-        displayName: displayNameMap.get(managed.event.createdBy) ?? managed.event.createdBy,
+        displayName: displayNameMap.get(managed.event.createdBy) ?? 'الاسم غير متاح',
         source: 'creator' as const,
         grantedBy: null,
       },
@@ -91,7 +91,7 @@ vmsEventsRoute.get('/events/:id/admins', zValidator('param', eventParamsSchema),
         .filter((admin) => admin.membershipNumber !== managed.event.createdBy)
         .map((admin) => ({
           membershipNumber: admin.membershipNumber,
-          displayName: displayNameMap.get(admin.membershipNumber) ?? admin.membershipNumber,
+          displayName: displayNameMap.get(admin.membershipNumber) ?? 'الاسم غير متاح',
           source: 'assigned' as const,
           grantedBy: admin.grantedBy,
         })),
@@ -127,7 +127,7 @@ vmsEventsRoute.get('/events/:id/admin-candidates', zValidator('param', eventPara
     return c.json({
       candidates: membershipNumbers.map((membershipNumber) => ({
         membershipNumber,
-        displayName: displayNameMap.get(membershipNumber) ?? membershipNumber,
+        displayName: displayNameMap.get(membershipNumber) ?? 'الاسم غير متاح',
       })),
     })
   } catch (error) {
@@ -174,7 +174,7 @@ vmsEventsRoute.post(
         {
           admin: {
             membershipNumber: admin.membershipNumber,
-            displayName: displayNameMap.get(admin.membershipNumber) ?? admin.membershipNumber,
+            displayName: displayNameMap.get(admin.membershipNumber) ?? 'الاسم غير متاح',
             source: 'assigned' as const,
             grantedBy: admin.grantedBy,
           },

@@ -65,7 +65,7 @@ export function VolunteeringCatalog({
   )
 
   const renderPositionGrid = (items: VmsPosition[]) => (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="catalog-grid">
       {items.map((position) => {
         const userApplication = getUserApplication(position, membershipNumber)
 
@@ -89,8 +89,8 @@ export function VolunteeringCatalog({
   )
 
   return (
-    <div className="mt-6 space-y-6">
-      <div className="rounded-2xl border border-slate-200 bg-linear-to-b from-white to-slate-50 p-4 shadow-xs">
+    <div className="mt-4 space-y-5">
+      <div className="catalog-filter">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-slate-800">تصفية الفرص</p>
           <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600">
@@ -123,9 +123,9 @@ export function VolunteeringCatalog({
       </div>
 
       {filteredPositions.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-14 text-center">
-          <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400">
-            <HeartHandshake className="h-7 w-7" aria-hidden />
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 px-5 py-7 text-center">
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400">
+            <HeartHandshake className="h-5 w-5" aria-hidden />
           </span>
           <p className="mt-4 text-sm font-medium text-slate-800">{emptyMessage}</p>
           <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
@@ -133,7 +133,7 @@ export function VolunteeringCatalog({
           </p>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-5">
           <section>
             <div className="mb-3 flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900 sm:text-base">فرصك المقدّم عليها</h3>

@@ -71,9 +71,9 @@ export function DashboardClubsPage() {
 
     return (
       <li key={club.id}>
-        <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow">
+        <article className="catalog-club-card">
           {club.imageUrl ? (
-            <div className="mb-3 aspect-video overflow-hidden rounded-lg bg-slate-100">
+            <div className="mb-3 h-28 overflow-hidden rounded-lg bg-slate-100">
               <img src={club.imageUrl} alt={club.name} className="h-full w-full object-cover" loading="lazy" />
             </div>
           ) : null}
@@ -125,10 +125,10 @@ export function DashboardClubsPage() {
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="catalog-page">
+      <div className="workspace-section-heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900 sm:text-xl">الأندية</h2>
+          <h1 className="workspace-section-title">الأندية</h1>
           <p className="mt-1 text-sm text-slate-500">الأندية العامة المنشورة ضمن المشاريع.</p>
           <p className="mt-1 text-xs text-slate-500">إضافة الأندية وإدارتها تتم من صفحة المشروع بواسطة مالك المشروع أو مديريه.</p>
         </div>
@@ -144,7 +144,7 @@ export function DashboardClubsPage() {
         publicClubs.length === 0 ? (
           <p className="mt-6 text-center text-sm text-slate-500">لا توجد أندية عامة حالياً.</p>
         ) : (
-          <div className="mt-6 space-y-8">
+          <div className="mt-4 space-y-5">
             <section>
               <div className="mb-3 flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-900 sm:text-base">الأندية التي انضممت إليها</h3>
@@ -158,7 +158,7 @@ export function DashboardClubsPage() {
                   لم تنضم إلى أي نادٍ عام بعد.
                 </p>
               ) : (
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{joinedPublicClubs.map(renderClubCard)}</ul>
+                <ul className="catalog-grid">{joinedPublicClubs.map(renderClubCard)}</ul>
               )}
             </section>
 
@@ -175,7 +175,7 @@ export function DashboardClubsPage() {
                   لا توجد أندية عامة إضافية.
                 </p>
               ) : (
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{otherPublicClubs.map(renderClubCard)}</ul>
+                <ul className="catalog-grid">{otherPublicClubs.map(renderClubCard)}</ul>
               )}
             </section>
           </div>

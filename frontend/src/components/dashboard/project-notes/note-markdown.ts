@@ -1,3 +1,4 @@
+import { safeHtml } from '../../../utils/safe-html'
 import { marked } from 'marked'
 import TurndownService from 'turndown'
 import type * as Y from 'yjs'
@@ -20,7 +21,7 @@ export function markdownToHtml(markdown: string) {
   }
 
   const html = marked.parse(trimmed, { async: false })
-  return typeof html === 'string' && html.trim() ? html : '<p></p>'
+  return typeof html === 'string' && html.trim() ? safeHtml(html) : '<p></p>'
 }
 
 export function htmlToMarkdown(html: string) {

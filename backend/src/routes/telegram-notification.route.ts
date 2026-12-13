@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
 import { getClubMember } from '../repositories/vms-club-members.repository'
@@ -112,7 +113,7 @@ telegramNotificationRoute.post(
       })
 
       if (!result.success) {
-        return c.json({ error: result.error ?? 'Telegram notification failed', details: result.responseData }, result.status ?? 500)
+        return c.json({ error: result.error ?? 'Telegram notification failed', details: result.responseData }, (result.status ?? 500) as ContentfulStatusCode)
       }
 
       return c.json({ success: true, detail: result.detail, data: result.responseData })
@@ -142,8 +143,8 @@ telegramNotificationRoute.post(
             ? await canJoinClubGroup(c, resourceId, membershipNumber)
             : await canJoinEventGroup(c, resourceId, membershipNumber)
 
-      if (!eligibility.allowed) {
-        return c.json({ error: eligibility.error }, eligibility.status ?? 403)
+      if (!eligibility.allowed || !eligibility.groupId || !eligibility.contextLabel) {
+        return c.json({ error: eligibility.error }, (eligibility.status ?? 403) as ContentfulStatusCode)
       }
 
       const result = await sendBackendTelegramGroupInvite(c.env, {
@@ -153,7 +154,7 @@ telegramNotificationRoute.post(
       })
 
       if (!result.success) {
-        return c.json({ error: result.error ?? 'Telegram group invite failed', details: result.responseData }, result.status ?? 500)
+        return c.json({ error: result.error ?? 'Telegram group invite failed', details: result.responseData }, (result.status ?? 500) as ContentfulStatusCode)
       }
 
       return c.json({ success: true, detail: result.detail, data: result.responseData })

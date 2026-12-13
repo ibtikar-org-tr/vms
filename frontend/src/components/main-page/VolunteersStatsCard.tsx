@@ -1,39 +1,17 @@
-import { useCountUp } from './useCountUp'
+import { useHomeStats } from '../../hooks/useHomeStats'
 
 export function VolunteersStatsCard() {
-  const volunteersCount = useCountUp(326)
-  const growthPercent = useCountUp(9)
-  const activeCount = useCountUp(214)
-  const eventsCount = useCountUp(27)
-  const hoursCount = useCountUp(1940)
-
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-lg sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-slate-500 sm:text-sm">المتطوعون</p>
-          <p className="mt-1 text-xl font-black text-slate-900 sm:mt-2 sm:text-3xl">{volunteersCount.toLocaleString('en-US')}</p>
-        </div>
-        <div className="shrink-0 rounded-2xl bg-sky-100 px-3 py-2 text-left sm:px-4">
-          <p className="text-xs font-semibold text-sky-700">+{growthPercent}% هذا الشهر</p>
-          <p className="mt-1 text-sm text-sky-900">نشاط متزايد</p>
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-3 gap-2 text-[11px] sm:mt-5 sm:gap-3 sm:text-sm">
-        <div className="rounded-xl bg-slate-50 px-2 py-2 sm:p-3">
-          <p className="leading-none text-slate-500">نشطون</p>
-          <p className="mt-1 whitespace-nowrap text-sm font-bold leading-none text-slate-900 sm:text-lg">{activeCount.toLocaleString('en-US')}</p>
-        </div>
-        <div className="rounded-xl bg-slate-50 px-2 py-2 sm:p-3">
-          <p className="leading-none text-slate-500">فعاليات</p>
-          <p className="mt-1 whitespace-nowrap text-sm font-bold leading-none text-slate-900 sm:text-lg">{eventsCount.toLocaleString('en-US')}</p>
-        </div>
-        <div className="rounded-xl bg-slate-50 px-2 py-2 sm:p-3">
-          <p className="leading-none text-slate-500">ساعات</p>
-          <p className="mt-1 whitespace-nowrap text-sm font-bold leading-none text-slate-900 sm:text-lg">{hoursCount.toLocaleString('en-US')}</p>
-        </div>
-      </div>
+  const { stats, isLoading } = useHomeStats()
+  const values = stats?.volunteering
+  const number = (value: number | undefined) => value === undefined ? '—' : value.toLocaleString('en-GB', { maximumFractionDigits: 1 })
+  return <section className="rounded-2xl border border-[#d8e4de] bg-white p-4 sm:p-5" aria-label="أثر التطوع" aria-busy={isLoading}>
+    <div className="flex items-start justify-between gap-3">
+      <div><h2 className="text-sm font-semibold text-[#526c63]">متطوعون بإنجازات معتمدة</h2><p className="mt-2 text-3xl font-bold text-[#183e35]">{number(values?.volunteers)}</p></div>
+      <span className="rounded-lg bg-[#edf5ee] px-3 py-2 text-xs text-[#315c4e]">أثرنا معاً</span>
     </div>
-  )
+    <div className="mt-5 grid grid-cols-3 gap-3 text-xs">
+      {([['المشاركون',values?.participants],['فعاليات عامة',values?.events],['ساعات معتمدة',values?.hours]] as const).map(([label,value]) => <div key={label} className="rounded-lg bg-[#f4f7f2] p-3"><p className="text-[#526c63]">{label}</p><p className="mt-2 text-lg font-semibold text-[#183e35]">{number(value)}</p></div>)}
+    </div>
+    <p className="mt-3 text-xs text-[#526c63]">{isLoading ? 'جارٍ تحديث الأرقام…' : values ? 'تستند الساعات إلى التطوع والمهام المعتمدة.' : 'تعذّر تحميل الإحصائيات حالياً.'}</p>
+  </section>
 }

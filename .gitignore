@@ -14,4 +14,29 @@ backend/scripts/seed*.sql
 career-be/scripts/seed*
 career-be/**/seed*.sql
 career-fe/**/seed*
-database/members/migrations/
+
+# Runtime state, local credentials and generated review/build artifacts.
+**/.wrangler/
+**/.playwright-cli/
+**/output/
+**/node_modules/
+**/.env*
+!**/.env.example
+**/.dev.vars*
+!**/.dev.vars.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+*.sqlite
+*.sqlite3
+*.db
+*.log
+Documentation/screenshots/
+Documentation/*summary.json
+Documentation/turkey-privacy-legal-review.md
+تقرير مشاكل المشروع والحلول.txt
+mobile-app/Documentation/screenshots/
+mobile-app/Documentation/*.json

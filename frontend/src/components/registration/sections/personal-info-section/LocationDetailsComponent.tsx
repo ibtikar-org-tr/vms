@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Country, State, City } from 'react-country-state-city/dist/esm/types'
 import { TextField } from '../../TextField'
 import { SearchableSelectField } from '../../SearchableSelectField'
@@ -13,12 +13,11 @@ type LocationDetailsComponentProps = {
 }
 
 export function LocationDetailsComponent({ data, onFieldChange }: LocationDetailsComponentProps) {
-  const [selectedCountryId, setSelectedCountryId] = useState<number>(0)
-  const [selectedStateId, setSelectedStateId] = useState<number>(0)
   const [showAddressField, setShowAddressField] = useState(false)
   const [countries, setCountries] = useState<Country[]>([])
-  const [states, setStates] = useState<State[]>([])
-  const [cities, setCities] = useState<City[]>([])
+  const [stateData, setStateData] = useState<{ country: number; rows: State[] }>({ country: 0, rows: [] })
+  const [cityData, setCityData] = useState<{ country: number; region: number; rows: City[] }>({ country: 0, region: 0, rows: [] })
+  const [locationError, setLocationError] = useState('')
   const hasCity = data.city.trim().length > 0
 
   const arabicRegionNames = useMemo(() => {
@@ -33,69 +32,41 @@ export function LocationDetailsComponent({ data, onFieldChange }: LocationDetail
     countryStateCityModulePromise.then(({ GetCountries }) => GetCountries()).then((nextCountries) => {
       if (!isActive) return
       setCountries(nextCountries)
-    })
+      setLocationError('')
+    }).catch(() => { if (isActive) setLocationError('تعذّر تحميل خيارات الموقع. تحقّق من الاتصال وأعد فتح الصفحة، ولن تتغير بياناتك المحفوظة.') })
 
     return () => {
       isActive = false
     }
   }, [])
 
-  useEffect(() => {
-    if (selectedCountryId > 0) {
-      return
-    }
-
-    const iso2 = data.country.trim().toLowerCase()
-    if (!iso2 || countries.length === 0) {
-      return
-    }
-
-    const matchedCountry = countries.find((country) => country.iso2.toLowerCase() === iso2)
-    if (matchedCountry) {
-      setSelectedCountryId(matchedCountry.id)
-    }
-  }, [countries, data.country, selectedCountryId])
+  const selectedCountryId = countries.find(country => country.iso2.toLowerCase() === data.country.trim().toLowerCase())?.id || 0
+  const states = useMemo(() => stateData.country === selectedCountryId ? stateData.rows : [], [stateData, selectedCountryId])
 
   useEffect(() => {
     let isActive = true
 
     if (!selectedCountryId) {
-      setStates([])
-      setCities([])
       return
     }
 
     countryStateCityModulePromise.then(({ GetState }) => GetState(selectedCountryId)).then((nextStates) => {
       if (!isActive) return
-      setStates(nextStates)
-    })
+      setStateData({ country: selectedCountryId, rows: nextStates })
+      setLocationError('')
+    }).catch(() => { if (isActive) setLocationError('تعذّر تحميل خيارات الموقع. تحقّق من الاتصال وأعد فتح الصفحة، ولن تتغير بياناتك المحفوظة.') })
 
     return () => {
       isActive = false
     }
   }, [selectedCountryId])
 
-  useEffect(() => {
-    if (selectedStateId > 0) {
-      return
-    }
-
-    const regionName = data.region.trim().toLowerCase()
-    if (!regionName || states.length === 0) {
-      return
-    }
-
-    const matchedState = states.find((state) => state.name.trim().toLowerCase() === regionName)
-    if (matchedState) {
-      setSelectedStateId(matchedState.id)
-    }
-  }, [data.region, selectedStateId, states])
+  const selectedStateId = states.find(state => state.name.trim().toLowerCase() === data.region.trim().toLowerCase())?.id || 0
 
   useEffect(() => {
     let isActive = true
 
     if (!selectedCountryId || !selectedStateId) {
-      setCities([])
       return
     }
 
@@ -103,13 +74,16 @@ export function LocationDetailsComponent({ data, onFieldChange }: LocationDetail
       .then(({ GetCity }) => GetCity(selectedCountryId, selectedStateId))
       .then((nextCities) => {
         if (!isActive) return
-        setCities(nextCities)
-      })
+        setCityData({ country: selectedCountryId, region: selectedStateId, rows: nextCities })
+        setLocationError('')
+      }).catch(() => { if (isActive) setLocationError('تعذّر تحميل خيارات الموقع. تحقّق من الاتصال وأعد فتح الصفحة، ولن تتغير بياناتك المحفوظة.') })
 
     return () => {
       isActive = false
     }
   }, [selectedCountryId, selectedStateId])
+
+  const cities = useMemo(() => cityData.country === selectedCountryId && cityData.region === selectedStateId ? cityData.rows : [], [cityData, selectedCountryId, selectedStateId])
 
   const handleCountryChange = (value: string) => {
     onFieldChange('country', value)
@@ -122,13 +96,10 @@ export function LocationDetailsComponent({ data, onFieldChange }: LocationDetail
   }
 
   const handleCountrySelect = (country: Country) => {
-    setSelectedCountryId(country.id)
-    setSelectedStateId(0)
     handleCountryChange(country.iso2.toUpperCase())
   }
 
   const handleStateSelect = (state: State) => {
-    setSelectedStateId(state.id)
     setShowAddressField(false)
     onFieldChange('region', state.name)
     onFieldChange('city', '')
@@ -139,14 +110,14 @@ export function LocationDetailsComponent({ data, onFieldChange }: LocationDetail
     onFieldChange('city', city.name)
   }
 
-  const getArabicCountryName = (country: Country) => {
+  const getArabicCountryName = useCallback((country: Country) => {
     if (country.iso2.toLowerCase() === 'il') {
       return 'فلسطين المحتلة'
     }
 
     const localizedName = arabicRegionNames?.of(country.iso2.toUpperCase())
     return localizedName && localizedName !== country.iso2.toUpperCase() ? localizedName : country.name
-  }
+  }, [arabicRegionNames])
 
   const selectedCountry = countries.find((country) => country.id === selectedCountryId)
 
@@ -164,31 +135,32 @@ export function LocationDetailsComponent({ data, onFieldChange }: LocationDetail
         rightAdornment: `+${country.phone_code}`,
         searchText: `${country.name} ${country.iso2} ${country.iso3} ${country.phone_code}`,
       })),
-    [countries, arabicRegionNames],
+    [countries, getArabicCountryName],
   )
 
   const stateOptions = useMemo(
     () =>
-      states.map((state) => ({
+      (selectedCountryId ? states : []).map((state) => ({
         value: String(state.id),
         label: state.name,
         searchText: state.state_code,
       })),
-    [states],
+    [states, selectedCountryId],
   )
 
   const cityOptions = useMemo(
     () =>
-      cities.map((city) => ({
+      (selectedStateId ? cities : []).map((city) => ({
         value: city.name,
         label: city.name,
       })),
-    [cities],
+    [cities, selectedStateId],
   )
 
   return (
     <div className="min-w-0 space-y-4 rounded-2xl border border-teal-200 bg-teal-50/70 p-4 md:col-span-2 md:p-5">
       <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">تفاصيل الموقع</p>
+      {locationError && <p role="alert" className="text-sm text-amber-800">{locationError}</p>}
 
       <div className="grid gap-4 md:grid-cols-2">
         <SearchableSelectField
@@ -200,8 +172,8 @@ export function LocationDetailsComponent({ data, onFieldChange }: LocationDetail
           options={countryOptions}
           onChange={(nextValue) => {
             if (!nextValue) {
-              setSelectedCountryId(0)
-              setSelectedStateId(0)
+
+
               handleCountryChange('')
               return
             }
@@ -223,7 +195,7 @@ export function LocationDetailsComponent({ data, onFieldChange }: LocationDetail
             options={stateOptions}
             onChange={(nextValue) => {
               if (!nextValue) {
-                setSelectedStateId(0)
+
                 onFieldChange('region', '')
                 onFieldChange('city', '')
                 onFieldChange('address', '')

@@ -1,0 +1,125 @@
+.feedback-intro {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  max-width: 760px;
+  margin-bottom: 28px;
+  color: var(--color-primary, #14685c);
+}
+.feedback-intro > svg {
+  flex: none;
+  margin-top: 4px;
+}
+.feedback-intro h2 {
+  font-size: 1.25rem;
+  margin: 0 0 8px;
+}
+.feedback-intro p {
+  margin: 0;
+  line-height: 1.8;
+}
+.feedback-form {
+  max-width: 760px;
+  display: grid;
+  gap: 20px;
+}
+.feedback-kinds {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.feedback-kinds legend {
+  margin-bottom: 10px;
+}
+.ops-content .feedback-kinds label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #d6e3dc;
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+  background: #fff;
+}
+.feedback-kinds label.selected {
+  background: #edf5ef;
+  border-color: #176b5e;
+}
+.ops-content .feedback-kinds input {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+  flex: none;
+  accent-color: #176b5e;
+}
+.feedback-extra {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.feedback-form > button {
+  justify-self: start;
+}
+.feedback-receipt {
+  max-width: 760px;
+  padding: 30px 0;
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.feedback-receipt h2,
+.feedback-receipt p {
+  margin: 0;
+}
+.feedback-receipt code {
+  overflow-wrap: anywhere;
+}
+.feedback-inbox-item {
+  padding: 18px 0;
+  border-bottom: 1px solid #d6e3dc;
+}
+.feedback-inbox-item summary {
+  cursor: pointer;
+  line-height: 1.8;
+}
+.feedback-inbox-item summary span {
+  display: block;
+  font-size: 0.85rem;
+  color: #4c6a60;
+}
+.feedback-inbox-item .ops-prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.feedback-form small {
+  display: block;
+  margin-top: 6px;
+}
+.feedback-kinds label:focus-within {
+  outline: 2px solid #ac792e;
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .feedback-extra {
+    grid-template-columns: 1fr;
+  }
+  .feedback-kinds {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .feedback-intro {
+    gap: 10px;
+  }
+  .feedback-form > button {
+    width: 100%;
+    justify-content: center;
+  }
+  .feedback-receipt {
+    padding: 15px 0;
+  }
+}

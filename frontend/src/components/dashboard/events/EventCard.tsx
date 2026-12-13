@@ -11,32 +11,31 @@ export function EventCard({ eventItem }: { eventItem: VmsEvent }) {
   return (
     <Link
       to={`/event/${eventItem.id}`}
-      className="group block overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-md"
+      className="catalog-event-card"
     >
-      <div className="relative aspect-[21/9] overflow-hidden bg-linear-to-br from-cyan-50 to-slate-100">
+      <div className="catalog-event-image">
         {eventItem.imageUrl ? (
           <img
             src={eventItem.imageUrl}
             alt=""
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+            className="h-full w-full object-cover"
             loading="lazy"
           />
         ) : (
           <div className="flex h-full items-center justify-center">
-            <CalendarDays className="h-10 w-10 text-slate-300 sm:h-12 sm:w-12" strokeWidth={1.25} />
+            <CalendarDays className="h-7 w-7 text-[#658478]" strokeWidth={1.25} />
           </div>
         )}
 
-        <div className="absolute top-3 start-3">
-          <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-sm">
-            <CalendarDays className="h-3 w-3 shrink-0" />
-            {formatDateEnCA(eventItem.startTime)}
-          </span>
-        </div>
+
       </div>
 
-      <div className="space-y-2 px-4 py-3.5 sm:px-5 sm:py-4">
-        <h3 className="text-xl font-extrabold leading-snug text-slate-900 sm:text-2xl">{eventItem.name}</h3>
+      <div className="catalog-event-body">
+        <p className="flex items-center gap-1.5 text-xs text-slate-500">
+          <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
+          <bdi>{formatDateEnCA(eventItem.startTime)}</bdi>
+        </p>
+        <h3 className="line-clamp-2 text-base font-bold leading-snug text-slate-900">{eventItem.name}</h3>
 
         {locationLabel ? (
           <p className="inline-flex max-w-full items-center gap-1 text-xs text-slate-500 sm:text-sm">

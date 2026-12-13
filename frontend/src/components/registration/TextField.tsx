@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DateInput } from '../DateInput'
 
 type TextFieldProps = {
   id: string
@@ -37,8 +38,11 @@ export function TextField({
         {label}
         {required && <span className="mr-1 font-bold text-red-600" aria-hidden="true">*</span>}
       </span>
-      <input
+      {type==='date'?<DateInput id={id} type="date" value={value} onValueChange={onChange} required={required} onFieldBlur={()=>setHasBlurred(true)} className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"/>:<input
         id={id}
+        aria-label={label}
+        aria-invalid={showError || undefined}
+        aria-describedby={helperText || (showError && validationMessage) ? `${id}-help` : undefined}
         type={type}
         dir={inputDir}
         value={value}
@@ -51,12 +55,12 @@ export function TextField({
             ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
             : 'border-slate-300 focus:border-teal-500 focus:ring-teal-100'
         }`}
-      />
+      />}
       {helperText && !showError && (
-        <p className="text-xs font-normal text-slate-500/70">{helperText}</p>
+        <p id={`${id}-help`} className="text-xs font-normal text-slate-500/70">{helperText}</p>
       )}
       {showError && validationMessage && (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+        <p id={`${id}-help`} role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
           {validationMessage}
         </p>
       )}

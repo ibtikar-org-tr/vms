@@ -1,3 +1,4 @@
+import { safeHtml } from '../../../utils/safe-html'
 import { html as beautifyHtml } from 'js-beautify'
 
 /** Pretty-print note HTML with js-beautify for the code view. */
@@ -32,5 +33,5 @@ export function normalizeNoteHtmlInput(html: string) {
     return '<p></p>'
   }
 
-  return trimmed
+  return safeHtml(trimmed)
 }

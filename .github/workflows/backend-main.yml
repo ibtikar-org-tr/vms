@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - 'backend/**'
+      - 'database/**'
+      - 'scripts/verify-operations.mjs'
       - '.github/workflows/backend-main.yml'
   workflow_dispatch:
 
@@ -23,13 +25,23 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v3
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Install project dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Install Wrangler
-        run: npm install -g wrangler
+
+      - name: Verify backend types
+        run: npx tsc --noEmit
+
+      - name: Verify migration layout on isolated databases
+        run: node ../scripts/verify-migrations.mjs
+
+      - name: Verify isolated operations workflows
+        run: node ../scripts/verify-operations.mjs
+
+      - name: Confirm Wrangler installation
+        run: npx wrangler --version
 
       - name: Update wrangler config with environment variables
         run: |
@@ -101,29 +113,29 @@ jobs:
           WRANGLER_CONFIG: wrangler.local.jsonc
         run: bash ./scripts/ensure-assembly-queue.sh
 
+      - name: Migrate D1 Databases
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --no-install wrangler d1 migrations apply ${{ vars.VMS_LOGS_DB_NAME }} --remote --config wrangler.local.jsonc
+          npx --no-install wrangler d1 migrations apply ${{ vars.MEMBERS_DB_NAME }} --remote --config wrangler.local.jsonc
+          npx --no-install wrangler d1 migrations apply ${{ vars.VMS_DB_NAME }} --remote --config wrangler.local.jsonc
+
       - name: Deploy to Cloudflare Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: wrangler deploy --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
+        run: npx --no-install wrangler deploy --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
 
       - name: Set secrets in Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          echo "${{ secrets.JWT_PRIVATE_KEY }}" | wrangler secret put JWT_PRIVATE_KEY --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
-          echo "${{ secrets.SMTP_PASS }}" | wrangler secret put SMTP_PASS --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
-          echo "${{ secrets.INTERNAL_SECRET }}" | wrangler secret put INTERNAL_SECRET --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
+          echo "${{ secrets.JWT_PRIVATE_KEY }}" | npx --no-install wrangler secret put JWT_PRIVATE_KEY --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
+          echo "${{ secrets.SMTP_PASS }}" | npx --no-install wrangler secret put SMTP_PASS --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
+          echo "${{ secrets.INTERNAL_SECRET }}" | npx --no-install wrangler secret put INTERNAL_SECRET --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
           if [ -n "${{ secrets.AUTHDEEP_API_TOKEN }}" ]; then
-            echo "${{ secrets.AUTHDEEP_API_TOKEN }}" | wrangler secret put AUTHDEEP_API_TOKEN --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
+            echo "${{ secrets.AUTHDEEP_API_TOKEN }}" | npx --no-install wrangler secret put AUTHDEEP_API_TOKEN --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
           fi
           if [ -n "${{ secrets.AUTHDEEP_HMAC_SECRET }}" ]; then
-            echo "${{ secrets.AUTHDEEP_HMAC_SECRET }}" | wrangler secret put AUTHDEEP_HMAC_SECRET --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
+            echo "${{ secrets.AUTHDEEP_HMAC_SECRET }}" | npx --no-install wrangler secret put AUTHDEEP_HMAC_SECRET --config wrangler.local.jsonc --name ${{ vars.THIS_APP_NAME_BE }}
           fi
-
-      - name: Migrate D1 Databases
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          wrangler d1 migrations apply ${{ vars.VMS_LOGS_DB_NAME }} --remote --config wrangler.local.jsonc
-          wrangler d1 migrations apply ${{ vars.MEMBERS_DB_NAME }} --remote --config wrangler.local.jsonc
-          wrangler d1 migrations apply ${{ vars.VMS_DB_NAME }} --remote --config wrangler.local.jsonc

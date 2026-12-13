@@ -1,3 +1,4 @@
+import { useNow } from '../../../hooks/useNow'
 import { useRef, useState, type DragEvent } from 'react'
 import { FiCalendar, FiMove, FiTarget, FiUser } from 'react-icons/fi'
 import type { VmsTask } from '../../../types/vms'
@@ -50,13 +51,14 @@ function TaskDropPlaceholder({ task }: { task: VmsTask }) {
 }
 
 function TaskCard({ task, canMove, isDragging, formatAssignee, onOpenTask, onDragStart, onDragEnd }: TaskCardProps) {
+  const now = useNow();
   const didDragRef = useRef(false)
   const priority = task.priority === 'high' || task.priority === 'low' || task.priority === 'medium' ? task.priority : 'medium'
   const isUnassigned = !task.assignedTo?.trim()
   const dueDateTimestamp = task.dueDate ? Date.parse(task.dueDate) : Number.NaN
   const isOverdue =
     Number.isFinite(dueDateTimestamp) &&
-    dueDateTimestamp < Date.now() &&
+    dueDateTimestamp < now &&
     task.status !== 'completed' &&
     task.status !== 'archived'
 
@@ -236,7 +238,7 @@ export function TaskBoard({ boardColumns, onOpenTask, onMoveTask, canMoveTask, f
   }
 
   return (
-    <div className="grid auto-cols-[minmax(20rem,1fr)] grid-flow-col gap-4 overflow-x-auto pb-2">
+    <div className="grid auto-cols-[minmax(20rem,1fr)] grid-flow-col items-start gap-4 overflow-x-auto pb-2">
       {boardColumns.map((column) => {
         const lane = laneStyle(column.key)
         const isDropTarget = dragOverColumnKey === column.key
@@ -246,11 +248,11 @@ export function TaskBoard({ boardColumns, onOpenTask, onMoveTask, canMoveTask, f
         return (
           <section
             key={column.key}
-            className={`flex max-h-[calc(100vh-18rem)] flex-col overflow-hidden rounded-2xl border shadow-sm transition ${lane.lane} ${
+            className={`flex max-h-[60dvh] flex-col overflow-hidden rounded-2xl border shadow-sm transition ${lane.lane} ${
               isDropTarget ? 'ring-2 ring-cyan-400/70 ring-offset-2' : ''
             }`}
           >
-            <header className={`sticky top-0 z-10 bg-gradient-to-b px-4 py-3 ${lane.head}`}>
+            <header className={`sticky top-0 z-10 shrink-0 bg-gradient-to-b px-4 py-3 ${lane.head}`}>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold">{column.label}</p>
                 <span className="inline-flex min-w-8 items-center justify-center rounded-full border border-black/10 bg-white/70 px-2 py-0.5 text-xs font-semibold text-slate-800">
@@ -260,7 +262,7 @@ export function TaskBoard({ boardColumns, onOpenTask, onMoveTask, canMoveTask, f
             </header>
 
             <div
-              className={`min-h-[8rem] flex-1 space-y-3 overflow-y-auto px-3 pb-3 pt-3 transition ${
+              className={`min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-3 pt-3 transition ${
                 isDropTarget ? 'bg-cyan-50/30' : ''
               }`}
               onDragOver={(event) => handleColumnDragOver(event, column.key)}

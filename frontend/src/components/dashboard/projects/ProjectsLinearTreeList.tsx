@@ -60,7 +60,7 @@ function ProjectTreeRow({
             ) : null}
             <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 sm:ms-auto">
               <span className="truncate">
-                <span className="text-slate-400">المسؤول:</span> {project.ownerDisplayName ?? project.owner}
+                <span className="text-slate-400">المسؤول:</span> {project.ownerDisplayName || 'الاسم غير متاح'}
               </span>
             </div>
           </div>

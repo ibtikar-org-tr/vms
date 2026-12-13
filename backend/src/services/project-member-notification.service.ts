@@ -18,8 +18,8 @@ function trimLabel(value: string | null | undefined) {
 }
 
 function formatMemberLabel(displayName: string, membershipNumber: string) {
-  const name = displayName.trim() || membershipNumber
-  return name === membershipNumber ? membershipNumber : `${name} (${membershipNumber})`
+  const name = displayName.trim()
+  return name && name !== membershipNumber ? name : 'الاسم غير متاح'
 }
 
 function buildProjectLink(frontendBaseUrl: string | undefined, projectId: string) {

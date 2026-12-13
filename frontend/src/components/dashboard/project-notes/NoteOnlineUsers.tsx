@@ -25,7 +25,7 @@ export function resolveOnlineNoteUsers(
       displayName:
         displayNameByMembershipNumber.get(collaborator.membershipNumber)?.trim() ||
         collaborator.displayName ||
-        collaborator.membershipNumber,
+        'الاسم غير متاح',
       color: colorForMembershipNumber(collaborator.membershipNumber),
     })
   }

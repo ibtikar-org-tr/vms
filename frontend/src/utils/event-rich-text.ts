@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify'
 const ALLOWED_TAGS = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'UL', 'OL', 'LI'])
 
 function escapeHtml(value: string) {
@@ -55,40 +56,7 @@ export function sanitizeEventRichText(html: string | null | undefined) {
     return eventPlainTextToHtml(raw)
   }
 
-  if (typeof DOMParser === 'undefined') {
-    return eventPlainTextToHtml(eventRichTextToPlain(raw))
-  }
-
-  const parsed = new DOMParser().parseFromString(`<div>${raw}</div>`, 'text/html')
-  const root = parsed.body.firstElementChild
-  if (!root) {
-    return ''
-  }
-
-  const clean = (node: Element) => {
-    for (const child of Array.from(node.childNodes)) {
-      if (child.nodeType === Node.ELEMENT_NODE) {
-        const element = child as Element
-        if (!ALLOWED_TAGS.has(element.tagName)) {
-          while (element.firstChild) {
-            node.insertBefore(element.firstChild, element)
-          }
-          node.removeChild(element)
-          continue
-        }
-
-        while (element.attributes.length > 0) {
-          element.removeAttribute(element.attributes[0].name)
-        }
-        clean(element)
-      } else if (child.nodeType !== Node.TEXT_NODE) {
-        node.removeChild(child)
-      }
-    }
-  }
-
-  clean(root)
-  return root.innerHTML.trim()
+  return DOMPurify.sanitize(raw, { ALLOWED_TAGS: [...ALLOWED_TAGS].map(t => t.toLowerCase()), ALLOWED_ATTR: [] }).trim()
 }
 
 export function eventRichTextForEditor(value: string | null | undefined) {

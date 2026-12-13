@@ -91,7 +91,7 @@ export function AnnouncementLivePreview({
 }) {
   const eventLabel = eventName?.trim() || 'الفعالية'
   const kicker = kind === 'assembly' ? 'رسالة من مجلس الإدارة إلى أعضاء التجمّع' : `رسالة للمسجّلين في ${eventLabel}`
-  const greeting = kind === 'assembly' ? 'السلام عليكم عضو تجمّع إبتكار،' : 'السلام عليكم،'
+  const greeting = kind === 'assembly' ? 'السلام عليكم، أعضاءنا الأعزاء،' : 'السلام عليكم،'
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm">

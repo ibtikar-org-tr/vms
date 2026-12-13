@@ -1,3 +1,4 @@
+import { safeHtml } from '../../utils/safe-html'
 import { marked } from 'marked'
 
 marked.setOptions({
@@ -12,7 +13,7 @@ function renderMarkdown(markdown: string) {
   }
 
   const html = marked.parse(trimmed, { async: false })
-  return typeof html === 'string' ? html : ''
+  return typeof html === 'string' ? safeHtml(html) : ''
 }
 
 export function ChatMarkdown({ content }: { content: string }) {

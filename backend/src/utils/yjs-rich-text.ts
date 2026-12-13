@@ -11,7 +11,7 @@ function escapeHtml(text: string) {
 function xmlTextToHtml(text: Y.XmlText) {
   return text
     .toDelta()
-    .map((operation) => {
+    .map((operation: { insert?: unknown; attributes?: Record<string,unknown> }) => {
       if (typeof operation.insert !== 'string') {
         return ''
       }
@@ -64,7 +64,7 @@ function detectDirectionFromText(text: string): 'ltr' | 'rtl' {
 function xmlTextToPlainText(text: Y.XmlText) {
   return text
     .toDelta()
-    .map((operation) => (typeof operation.insert === 'string' ? operation.insert : ''))
+    .map((operation: { insert?: unknown }) => (typeof operation.insert === 'string' ? operation.insert : ''))
     .join('')
 }
 

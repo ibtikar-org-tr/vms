@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ابتكار</string>
+    <string name="title_activity_main">ابتكار</string>
+    <string name="package_name">com.ibtikar.vms.local</string>
+    <string name="custom_url_scheme">com.ibtikar.vms.local</string>
+</resources>

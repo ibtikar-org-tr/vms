@@ -15,7 +15,7 @@ export function setRefreshTokenCookie(c: Context<{ Bindings: AppBindings }>, tok
   )
 }
 
-export function clearRefreshTokenCookie(c: Context<{ Bindings: AppBindings }>) {
+export function clearRefreshTokenCookie(c: Pick<Context<{ Bindings: AppBindings }>, 'req' | 'header'>) {
   const secure = new URL(c.req.url).protocol === 'https:'
 
   c.header(

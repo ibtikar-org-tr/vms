@@ -6,15 +6,15 @@ import type { VmsProject } from '../../types/vms'
 import { getStoredUser, isPlatformAdmin } from '../../utils/auth'
 import { ProjectHierarchyTree } from './ProjectHierarchyTree'
 import { ProjectsLinearTreeList, ProjectsLinearTreeSkeleton } from '../../components/dashboard/projects/ProjectsLinearTreeList'
-import { SkillsField } from '../../components/SkillsField'
 
 export function DashboardProjectsPage() {
   const [projects, setProjects] = useState<VmsProject[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [hasError, setHasError] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
+  const [showCreate, setShowCreate] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
-  const [projectSkills, setProjectSkills] = useState('')
+  const [, setProjectSkills] = useState('')
 
   const user = useMemo(() => getStoredUser(), [])
 
@@ -50,6 +50,9 @@ export function DashboardProjectsPage() {
     }
   }, [loadProjects])
 
+  const managedProjects = useMemo(() => projects.filter(project => project.canManage || project.owner === user?.membershipNumber), [projects, user?.membershipNumber])
+  const canCreateProjects = isPlatformAdmin(user) || managedProjects.length > 0
+
   const topLevelCount = useMemo(() => projects.filter((project) => !project.parentProjectId).length, [projects])
 
   const handleCreateProject = async (event: FormEvent<HTMLFormElement>) => {
@@ -65,6 +68,10 @@ export function DashboardProjectsPage() {
     const name = String(formData.get('name') ?? '').trim()
     const description = String(formData.get('description') ?? '').trim()
     const parentProjectIdRaw = String(formData.get('parentProjectId') ?? '').trim()
+    if (!isPlatformAdmin(user) && !managedProjects.some(project => project.id === parentProjectIdRaw)) {
+      setCreateError('اختر مشروعًا تديره لإنشاء مشروع فرعي داخله.')
+      return
+    }
     const telegramGroupId = String(formData.get('telegramGroupId') ?? '').trim()
     const statusRaw = String(formData.get('status') ?? 'active').trim()
     const status = statusRaw === 'completed' || statusRaw === 'archived' ? statusRaw : 'active'
@@ -113,6 +120,7 @@ export function DashboardProjectsPage() {
       )
       form.reset()
       setProjectSkills('')
+      setShowCreate(false)
     } catch (requestError) {
       if (requestError instanceof Error) {
         setCreateError(requestError.message)
@@ -127,17 +135,17 @@ export function DashboardProjectsPage() {
   return (
     <div className="space-y-6">
       <header className="overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm">
-        <div className="bg-linear-to-l from-slate-950 via-slate-900 to-cyan-950 px-4 py-5 text-white sm:px-6 sm:py-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="brand-feature px-5 py-6 text-white sm:px-7 sm:py-8">
+          <div className="brand-feature-content flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-2xl space-y-3">
-              <p className="text-xs font-medium uppercase tracking-[0.2em] text-cyan-100/80">إدارة المشاريع</p>
+              <p className="text-xs font-semibold text-[#f0d29a]">إدارة المشاريع</p>
               <div className="flex items-start gap-3">
                 <span className="mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10">
                   <FiFolder className="h-5 w-5 text-cyan-100" aria-hidden />
                 </span>
                 <div>
-                  <h2 className="text-xl font-semibold sm:text-2xl">المشاريع</h2>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
+                  <h1 className="text-2xl font-extrabold sm:text-3xl">المشاريع</h1>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#d9eae2]">
                     نظرة على المشاريع الحالية، إنشاء مشاريع جديدة، والانتقال السريع إلى تفاصيل كل مشروع.
                   </p>
                 </div>
@@ -161,16 +169,17 @@ export function DashboardProjectsPage() {
         </div>
       </header>
 
-      {isPlatformAdmin(user) && 
-        <section className="rounded-3xl border border-slate-200/70 bg-[radial-gradient(circle_at_top,#f8fafc,#eef2ff_55%,#e2e8f0)] p-4 shadow-sm sm:p-6">
+      {canCreateProjects && <button type="button" className="ops-button primary" aria-expanded={showCreate} onClick={() => setShowCreate(!showCreate)}>{showCreate ? 'إغلاق نموذج المشروع' : 'إضافة مشروع'}</button>}
+      {canCreateProjects && showCreate &&
+        <section className="rounded-3xl border border-slate-200/70 bg-[#eaf0eb] p-4 shadow-sm sm:p-6">
           <div className="rounded-2xl border border-white/70 bg-white/90 p-4 backdrop-blur-sm sm:p-5">
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-4">
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-950 text-white">
                 <FiLayers className="h-4 w-4" aria-hidden />
               </span>
               <div>
-                <h3 className="text-base font-semibold text-slate-900">مشروع جديد (مسؤول)</h3>
-                <p className="text-xs text-slate-500">إنشاء مشاريع رئيسية أو ربط مشروع بمشروع أب موجود. يظهر هذا النموذج للمسؤولين فقط.</p>
+                <h3 className="text-base font-semibold text-slate-900">مشروع جديد</h3>
+                <p className="text-xs text-slate-500">أنشئ مشروعًا فرعيًا داخل مشروع تديره. إنشاء المشاريع الرئيسية متاح لمدير المنصة فقط.</p>
               </div>
             </div>
 
@@ -200,21 +209,23 @@ export function DashboardProjectsPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-600/20"
                 />
               </label>
+              <details open={!isPlatformAdmin(user)} className="md:col-span-2"><summary className="cursor-pointer text-sm text-[#315c4e]">إعدادات التواصل المتقدمة — اختيارية</summary>
               <label className="block space-y-1.5">
                 <span className="text-xs font-medium text-slate-600">المشروع الأب</span>
                 <select
                   name="parentProjectId"
-                  defaultValue=""
+                  defaultValue={isPlatformAdmin(user) ? "" : managedProjects[0]?.id}
+                  required={!isPlatformAdmin(user)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-600/20"
                 >
-                  <option value="">بدون — مشروع رئيسي</option>
-                  {projects.map((projectItem) => (
+                  {isPlatformAdmin(user) && <option value="">بدون — مشروع رئيسي</option>}
+                  {(isPlatformAdmin(user) ? projects : managedProjects).map((projectItem) => (
                     <option key={projectItem.id} value={projectItem.id}>
                       {projectItem.name}
                     </option>
                   ))}
                 </select>
-              </label>
+              </label></details>
               <label className="block space-y-1.5">
                 <span className="text-xs font-medium text-slate-600">الحالة</span>
                 <select
@@ -227,15 +238,7 @@ export function DashboardProjectsPage() {
                   <option value="archived">مؤرشف</option>
                 </select>
               </label>
-              <div className="md:col-span-2">
-                <SkillsField
-                  id="create-project-skills"
-                  label="المهارات المرتبطة بالمشروع"
-                  value={projectSkills}
-                  onChange={setProjectSkills}
-                  placeholder="ابحث عن مهارة أو أضف مهارة جديدة"
-                />
-              </div>
+
               <div className="flex flex-col gap-2 md:col-span-2 md:flex-row md:items-center md:justify-between">
                 {createError ? <p className="text-sm text-red-600">{createError}</p> : <span className="hidden text-xs text-slate-400 md:inline">سيتم ربط المشروع بحسابك كمالك.</span>}
                 <button

@@ -1,11 +1,12 @@
-import type { AppBindings } from './bindings'
-import type { AuthUser } from './auth'
+import type { AppBindings } from "./bindings";
+import type { AuthUser } from "./auth";
 
 export type AppVariables = {
-  authUser: AuthUser
-}
+  authUser: AuthUser;
+  currentSessionId?: string;
+};
 
 export type AppEnv = {
-  Bindings: AppBindings
-  Variables: AppVariables
-}
+  Bindings: AppBindings;
+  Variables: AppVariables;
+};

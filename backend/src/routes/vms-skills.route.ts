@@ -3,9 +3,10 @@ import { Hono } from 'hono'
 import { createSkill, deleteSkillById, getSkillById, getSkillByName, listSkills } from '../repositories/vms-skills.repository'
 import { createSkillSchema, searchSkillsSchema, skillParamsSchema } from '../schemas/vms-skill.schema'
 import { generateId } from '../utils/id'
-import type { AppBindings } from '../types/bindings'
+import type { AppEnv } from '../types/hono'
+import { isAssemblyLeadership } from '../utils/assembly-leadership'
 
-export const vmsSkillsRoute = new Hono<{ Bindings: AppBindings }>()
+export const vmsSkillsRoute = new Hono<AppEnv>()
 
 // GET /skills - List all skills with optional search
 vmsSkillsRoute.get('/skills', zValidator('query', searchSkillsSchema), async (c) => {
@@ -89,7 +90,13 @@ vmsSkillsRoute.post('/skills', zValidator('json', createSkillSchema), async (c) 
 // DELETE /skills/:id - Delete a skill by ID
 vmsSkillsRoute.delete('/skills/:id', zValidator('param', skillParamsSchema), async (c) => {
   try {
+    if (!await isAssemblyLeadership(c.env.VMS_DB, c.get('authUser')))
+      return c.json({ error: 'إدارة قائمة المهارات المشتركة متاحة للإدارة فقط.' }, 403)
     const { id } = c.req.valid('param')
+    // The two databases cannot share foreign keys. Explicitly protect references.
+    const linked = await c.env.MEMBERS_DB.prepare('SELECT 1 AS linked FROM user_skills WHERE skill_id=? LIMIT 1').bind(id).first()
+    const associated = await c.env.VMS_DB.prepare('SELECT 1 AS linked FROM skills_association WHERE skill_id=? LIMIT 1').bind(id).first()
+    if (linked || associated) return c.json({ error: 'لا يمكن حذف مهارة مستخدمة في الملفات أو الأنشطة. أزل الارتباطات أولاً.' }, 409)
     const deleted = await deleteSkillById(c.env.VMS_DB, id)
 
     if (!deleted) {

@@ -54,7 +54,7 @@ export function EventRichTextEditor({
 
     const next = eventRichTextForEditor(value) || '<p></p>'
     if (editor.getHTML() !== next) {
-      editor.commands.setContent(next, false)
+      editor.commands.setContent(next, { emitUpdate: false })
     }
   }, [editor, value])
 

@@ -1,4 +1,5 @@
 import type { AppBindings } from '../types/bindings'
+import { runOperationsJobs } from '../services/operations.service'
 import { getCronTimezone, getLocalHour, isCronDryRun } from '../utils/cron-timezone'
 import { runEventReminders } from './event-reminders'
 import { runOwnerDailyReports } from './owner-daily-report'
@@ -33,6 +34,7 @@ export async function handleCron(bindings: AppBindings): Promise<CronRunStats> {
   })
 
   try {
+    if (!ctx.dryRun) await runOperationsJobs(bindings)
     await runTaskReminders(bindings, ctx, stats)
     await runOwnerDailyReports(bindings, ctx, stats)
     await runEventReminders(bindings, ctx, stats)

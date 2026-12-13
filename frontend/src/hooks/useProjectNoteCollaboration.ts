@@ -94,7 +94,7 @@ function readNotePresence(state: Record<string, unknown>): NotePresence | null {
   if (presence?.membershipNumber?.trim()) {
     return {
       membershipNumber: presence.membershipNumber.trim(),
-      displayName: presence.displayName?.trim() || presence.membershipNumber.trim(),
+      displayName: presence.displayName?.trim() || 'الاسم غير متاح',
     }
   }
 
@@ -105,7 +105,7 @@ function readNotePresence(state: Record<string, unknown>): NotePresence | null {
   if (user?.membershipNumber?.trim()) {
     return {
       membershipNumber: user.membershipNumber.trim(),
-      displayName: user.displayName?.trim() || user.name?.trim() || user.membershipNumber.trim(),
+      displayName: user.displayName?.trim() || user.name?.trim() || 'الاسم غير متاح',
     }
   }
 
@@ -577,6 +577,6 @@ export function useProjectNoteCollaboration({
     collaborators,
     presenceViewers,
     memberColor,
-    displayName: displayName ?? membershipNumber ?? '',
+    displayName: displayName || 'الاسم غير متاح',
   }
 }

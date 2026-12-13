@@ -1,49 +1,64 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useLayoutEffect, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import "./searchable-tags.css";
 
 export type SearchableTagOption = {
-  value: string
-  label: string
-  searchText?: string
-}
+  value: string;
+  label: string;
+  searchText?: string;
+  group?: string;
+};
 
 type SearchableTagsFieldProps = {
-  id: string
-  name?: string
-  label: string
-  required?: boolean
-  value: string
-  onChange: (value: string) => void
-  options: Array<string | SearchableTagOption>
-  initialSuggestions?: string[]
-  allowCustom?: boolean
-  placeholder?: string
-  helperText?: string
-  pendingSelectionHint?: string
-  hiddenValue?: string
-  renderTag?: (tag: string, onRemove: () => void) => ReactNode
+  id: string;
+  name?: string;
+  label: string;
+  required?: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  options: Array<string | SearchableTagOption>;
+  initialSuggestions?: string[];
+  allowCustom?: boolean;
+  placeholder?: string;
+  helperText?: string;
+  pendingSelectionHint?: string;
+  onPendingValueChange?: (value: string) => void;
+  commitOnBlur?: boolean;
+  hiddenValue?: string;
+  renderTag?: (tag: string, onRemove: () => void) => ReactNode;
+  preferredPlacement?: "auto" | "above";
+};
+
+function normalizeSearch(text: string) {
+  return text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f\u064b-\u065f\u0670]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .toLowerCase()
+    .trim();
 }
 
 function parseValue(value: string) {
   return value
-    .split(',')
+    .split(",")
     .map((item) => item.trim())
-    .filter(Boolean)
+    .filter(Boolean);
 }
 
 function dedupe(values: string[]) {
-  const seen = new Set<string>()
-  const result: string[] = []
+  const seen = new Set<string>();
+  const result: string[] = [];
 
   for (const value of values) {
-    const normalized = value.toLowerCase()
+    const normalized = value.toLowerCase();
     if (!seen.has(normalized)) {
-      seen.add(normalized)
-      result.push(value)
+      seen.add(normalized);
+      result.push(value);
     }
   }
 
-  return result
+  return result;
 }
 
 export function SearchableTagsField({
@@ -56,192 +71,272 @@ export function SearchableTagsField({
   options,
   initialSuggestions = [],
   allowCustom = true,
-  placeholder = 'ابحث أو اكتب قيمة ثم اضغط Enter',
+  placeholder = "ابحث أو اكتب قيمة ثم اضغط Enter",
   helperText,
-  pendingSelectionHint = 'كتبتَ قيمة لكن لم تُضَف بعد. اضغط على الخيار في القائمة أو اضغط Enter لإضافته.',
+  pendingSelectionHint = "كتبتَ قيمة لكن لم تُضَف بعد. اضغط على الخيار في القائمة أو اضغط Enter لإضافته.",
+  onPendingValueChange,
+  commitOnBlur = false,
   hiddenValue,
   renderTag,
+  preferredPlacement = "auto",
 }: SearchableTagsFieldProps) {
-  const [query, setQuery] = useState('')
-  const [isOpen, setIsOpen] = useState(false)
-  const [isFocused, setIsFocused] = useState(false)
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const triggerRef = useRef<HTMLDivElement | null>(null)
-  const dropdownRef = useRef<HTMLDivElement | null>(null)
-  const [dropdownStyle, setDropdownStyle] = useState({ top: 0, left: 0, width: 260 })
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [isOpen, setIsOpen] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLDivElement | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const [dropdownStyle, setDropdownStyle] = useState({
+    top: 0,
+    left: 0,
+    width: 260,
+    maxHeight: 320,
+    above: false,
+  });
 
-  const selected = useMemo(() => parseValue(value), [value])
+  const selected = useMemo(() => parseValue(value), [value]);
   const selectedSet = useMemo(
     () => new Set(selected.map((item) => item.toLowerCase())),
     [selected],
-  )
+  );
 
   const normalizedOptions = useMemo<SearchableTagOption[]>(() => {
     return options.map((option) => {
-      if (typeof option === 'string') {
+      if (typeof option === "string") {
         return {
           value: option,
           label: option,
           searchText: option,
-        }
+        };
       }
 
       return {
         value: option.value,
         label: option.label,
+        group: option.group,
         searchText: option.searchText ?? `${option.label} ${option.value}`,
-      }
-    })
-  }, [options])
+      };
+    });
+  }, [options]);
 
   const optionsByValue = useMemo(() => {
-    const map = new Map<string, SearchableTagOption>()
+    const map = new Map<string, SearchableTagOption>();
     for (const option of normalizedOptions) {
-      map.set(option.value.toLowerCase(), option)
+      map.set(option.value.toLowerCase(), option);
     }
-    return map
-  }, [normalizedOptions])
+    return map;
+  }, [normalizedOptions]);
 
+  const categories = useMemo(
+    () => [
+      ...new Set(
+        normalizedOptions
+          .map((option) => option.group)
+          .filter((group): group is string => Boolean(group)),
+      ),
+    ],
+    [normalizedOptions],
+  );
   const filteredOptions = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-    const availableOptions = normalizedOptions.filter(
-      (option) => !selectedSet.has(option.value.toLowerCase()),
-    )
-
-    if (!normalizedQuery && initialSuggestions.length > 0) {
-      const seen = new Set<string>()
-
-      return initialSuggestions
-        .map((item) => item.trim())
-        .filter(Boolean)
-        .map((item) => optionsByValue.get(item.toLowerCase()))
-        .filter((item): item is SearchableTagOption => Boolean(item))
-        .filter((option) => {
-          const normalized = option.value.toLowerCase()
-          if (seen.has(normalized)) {
-            return false
-          }
-          seen.add(normalized)
-          return true
-        })
-        .filter((option) => !selectedSet.has(option.value.toLowerCase()))
-        .slice(0, 12)
-    }
-
-    return availableOptions
-      .filter((option) => {
-        if (!normalizedQuery) {
-          return true
-        }
-        const haystack = `${option.label} ${option.searchText ?? ''} ${option.value}`.toLowerCase()
-        return haystack.includes(normalizedQuery)
-      })
-      .slice(0, 12)
-  }, [normalizedOptions, query, selectedSet, initialSuggestions, optionsByValue])
+    const text = normalizeSearch(query);
+    const available = normalizedOptions.filter(
+      (option) =>
+        !selectedSet.has(option.value.toLowerCase()) &&
+        (!category || category === option.group) &&
+        (!text ||
+          normalizeSearch(
+            `${option.label} ${option.searchText || ""} ${option.value}`,
+          ).includes(text)),
+    );
+    if (text || category) return available;
+    const preferred = new Map(
+      initialSuggestions.map((value, index) => [value.toLowerCase(), index]),
+    );
+    return [...available].sort(
+      (a, b) =>
+        (preferred.get(a.value.toLowerCase()) ?? 10000) -
+        (preferred.get(b.value.toLowerCase()) ?? 10000),
+    );
+  }, [normalizedOptions, query, selectedSet, category, initialSuggestions]);
 
   const showPendingSelectionHint = Boolean(
     pendingSelectionHint && query.trim() && !isFocused,
-  )
+  );
 
   const canAddCustom = useMemo(() => {
     if (!allowCustom) {
-      return false
+      return false;
     }
 
-    const trimmed = query.trim()
+    const trimmed = query.trim();
     if (!trimmed) {
-      return false
+      return false;
     }
 
-    return !selectedSet.has(trimmed.toLowerCase())
-  }, [query, selectedSet, allowCustom])
+    return (
+      !selectedSet.has(trimmed.toLowerCase()) &&
+      !normalizedOptions.some(
+        (option) =>
+          normalizeSearch(option.value) === normalizeSearch(trimmed) ||
+          normalizeSearch(option.label) === normalizeSearch(trimmed),
+      )
+    );
+  }, [query, selectedSet, allowCustom, normalizedOptions]);
+
+  const updateQuery = (next: string) => {
+    setQuery(next);
+    setActiveIndex(-1);
+    const exact = normalizedOptions.find(
+      (option) =>
+        option.value.toLowerCase() === next.trim().toLowerCase() ||
+        option.label.toLowerCase() === next.trim().toLowerCase(),
+    );
+    onPendingValueChange?.(exact?.value || (allowCustom ? next.trim() : ""));
+  };
 
   const updateSelected = (next: string[]) => {
-    onChange(dedupe(next).join(', '))
-  }
+    onChange(dedupe(next).join(", "));
+  };
 
   const addTag = (tag: string) => {
-    const trimmed = tag.trim()
-    if (!trimmed || selectedSet.has(trimmed.toLowerCase())) {
-      return
+    const trimmed = tag.trim();
+    if (!trimmed) return;
+    if (selectedSet.has(trimmed.toLowerCase())) {
+      updateQuery("");
+      return;
     }
 
-    updateSelected([...selected, trimmed])
-    setQuery('')
-  }
+    updateSelected([...selected, trimmed]);
+    updateQuery("");
+  };
 
   const removeTag = (tag: string) => {
-    updateSelected(selected.filter((item) => item.toLowerCase() !== tag.toLowerCase()))
-  }
+    updateSelected(
+      selected.filter((item) => item.toLowerCase() !== tag.toLowerCase()),
+    );
+  };
 
   const updateDropdownPosition = () => {
-    const trigger = triggerRef.current
+    const trigger = triggerRef.current;
     if (!trigger) {
-      return
+      return;
     }
 
-    const rect = trigger.getBoundingClientRect()
-    const maxAllowedWidth = Math.max(220, window.innerWidth - 16)
-    const nextWidth = Math.min(Math.max(rect.width, 260), maxAllowedWidth)
-    const maxLeft = window.innerWidth - nextWidth - 8
-    const nextLeft = Math.min(Math.max(rect.left, 8), Math.max(8, maxLeft))
+    const rect = trigger.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop || 0;
+    const bottom = top + (viewport?.height || window.innerHeight);
+    const left = viewport?.offsetLeft || 0;
+    const viewportWidth = viewport?.width || window.innerWidth;
+    if (rect.bottom < top || rect.top > bottom) {
+      setIsOpen(false);
+      return;
+    }
+    const below = Math.max(0, bottom - rect.bottom - 8);
+    const above = Math.max(0, rect.top - top - 8);
+    const openAbove = preferredPlacement === "above"
+      ? above >= 100 || above > below
+      : below < 220 && above > below;
+    const width = Math.min(
+      Math.max(rect.width, 260),
+      Math.max(0, viewportWidth - 16),
+    );
+    const next = {
+      top: openAbove ? rect.top - 6 : rect.bottom + 6,
+      left: Math.max(
+        left + 8,
+        Math.min(rect.left, left + viewportWidth - width - 8),
+      ),
+      width,
+      maxHeight: Math.min(360, openAbove ? above : below),
+      above: openAbove,
+    };
+    setDropdownStyle((previous) =>
+      Object.keys(next).every(
+        (key) =>
+          previous[key as keyof typeof previous] ===
+          next[key as keyof typeof next],
+      )
+        ? previous
+        : next,
+    );
+  };
 
-    setDropdownStyle({
-      top: rect.bottom + 4,
-      left: nextLeft,
-      width: nextWidth,
-    })
-  }
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isOpen) {
-      updateDropdownPosition()
+      // Read DOM geometry before paint; this is synchronization with the portalled popup.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      updateDropdownPosition();
     }
-  }, [isOpen, selected.length])
+  }, [isOpen, selected.length]);
 
   useEffect(() => {
     if (!isOpen) {
-      return
+      return;
     }
 
-    const handleWindowChange = () => updateDropdownPosition()
-    window.addEventListener('resize', handleWindowChange)
-    window.addEventListener('scroll', handleWindowChange, true)
+    const handleWindowChange = () => updateDropdownPosition();
+    window.addEventListener("resize", handleWindowChange);
+    window.addEventListener("scroll", handleWindowChange, true);
+    window.visualViewport?.addEventListener("resize", handleWindowChange);
+    window.visualViewport?.addEventListener("scroll", handleWindowChange);
 
     return () => {
-      window.removeEventListener('resize', handleWindowChange)
-      window.removeEventListener('scroll', handleWindowChange, true)
-    }
-  }, [isOpen])
+      window.removeEventListener("resize", handleWindowChange);
+      window.removeEventListener("scroll", handleWindowChange, true);
+      window.visualViewport?.removeEventListener("resize", handleWindowChange);
+      window.visualViewport?.removeEventListener("scroll", handleWindowChange);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
-      const target = event.target as Node
-      if (containerRef.current?.contains(target) || dropdownRef.current?.contains(target)) {
-        return
+      const target = event.target as Node;
+      if (
+        containerRef.current?.contains(target) ||
+        dropdownRef.current?.contains(target)
+      ) {
+        return;
       }
 
       if (!containerRef.current?.contains(target)) {
-        setIsOpen(false)
+        setIsOpen(false);
       }
-    }
+    };
 
-    document.addEventListener('mousedown', handleOutsideClick)
-    return () => document.removeEventListener('mousedown', handleOutsideClick)
-  }, [])
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
+
+  useEffect(() => {
+    dropdownRef.current
+      ?.querySelector(`[data-option-index="${activeIndex}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
 
   return (
-    <div ref={containerRef} className="relative flex flex-col gap-2 text-sm font-medium text-slate-700">
+    <div
+      ref={containerRef}
+      className="relative flex flex-col gap-2 text-sm font-medium text-slate-700"
+    >
       <label htmlFor={id}>
         {label}
-        {required && <span className="mr-1 font-bold text-red-600" aria-hidden="true">*</span>}
+        {required && (
+          <span className="mr-1 font-bold text-red-600" aria-hidden="true">
+            *
+          </span>
+        )}
       </label>
 
       <input
         name={name}
         tabIndex={-1}
         aria-hidden="true"
-        value={typeof hiddenValue === 'string' ? hiddenValue : selected.join(', ')}
+        value={
+          typeof hiddenValue === "string" ? hiddenValue : selected.join(", ")
+        }
         onChange={() => undefined}
         required={required}
         className="sr-only"
@@ -258,10 +353,8 @@ export function SearchableTagsField({
                 {renderTag ? (
                   renderTag(tag, () => removeTag(tag))
                 ) : (
-                  <span
-                    className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-700"
-                  >
-                    {tag}
+                  <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-700">
+                    <bdi>{optionsByValue.get(tag.toLowerCase())?.label || tag}</bdi>
                     <button
                       type="button"
                       onClick={() => removeTag(tag)}
@@ -280,31 +373,88 @@ export function SearchableTagsField({
         <input
           id={id}
           type="text"
+          role="combobox"
+          aria-expanded={isOpen}
+          aria-controls={`${id}-options`}
+          aria-autocomplete="list"
+          aria-activedescendant={
+            activeIndex >= 0 && filteredOptions[activeIndex]
+              ? `${id}-option-${activeIndex}`
+              : undefined
+          }
           value={query}
           onFocus={() => {
-            setIsFocused(true)
-            setIsOpen(true)
+            setIsFocused(true);
+            setIsOpen(true);
           }}
-          onBlur={() => setIsFocused(false)}
+          onBlur={(event) => {
+            setIsFocused(false);
+            if (
+              !commitOnBlur ||
+              dropdownRef.current?.contains(event.relatedTarget as Node | null)
+            )
+              return;
+            const exact = normalizedOptions.find(
+              (option) =>
+                option.value.toLowerCase() === query.trim().toLowerCase() ||
+                option.label.toLowerCase() === query.trim().toLowerCase(),
+            );
+            if (exact) addTag(exact.value);
+            else if (allowCustom && query.trim()) addTag(query);
+            setIsOpen(false);
+          }}
           onChange={(event) => {
-            setQuery(event.target.value)
-            setIsOpen(true)
+            updateQuery(event.target.value);
+            setIsOpen(true);
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ',') {
-              event.preventDefault()
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === "Escape") {
+              event.preventDefault();
+              setIsOpen(false);
+              return;
+            }
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              setIsOpen(true);
+              setActiveIndex((index) =>
+                Math.max(
+                  0,
+                  Math.min(
+                    filteredOptions.length - 1,
+                    index + (event.key === "ArrowDown" ? 1 : -1),
+                  ),
+                ),
+              );
+              return;
+            }
+            if (
+              event.key === "Enter" &&
+              activeIndex >= 0 &&
+              filteredOptions[activeIndex]
+            ) {
+              event.preventDefault();
+              addTag(filteredOptions[activeIndex].value);
+              setActiveIndex(-1);
+              return;
+            }
+            if (
+              !event.nativeEvent.isComposing &&
+              (event.key === "Enter" || event.key === ",")
+            ) {
+              event.preventDefault();
 
               if (query.trim()) {
                 const exactMatch = normalizedOptions.find((option) => {
                   return (
                     option.value.toLowerCase() === query.trim().toLowerCase() ||
                     option.label.toLowerCase() === query.trim().toLowerCase()
-                  )
-                })
+                  );
+                });
                 if (exactMatch) {
-                  addTag(exactMatch.value)
+                  addTag(exactMatch.value);
                 } else if (allowCustom) {
-                  addTag(query)
+                  addTag(query);
                 }
               }
             }
@@ -314,7 +464,9 @@ export function SearchableTagsField({
         />
       </div>
 
-      {helperText && <p className="text-xs font-normal text-slate-500/70">{helperText}</p>}
+      {helperText && (
+        <p className="text-xs font-normal text-slate-500/70">{helperText}</p>
+      )}
 
       {showPendingSelectionHint && (
         <p
@@ -325,43 +477,98 @@ export function SearchableTagsField({
         </p>
       )}
 
-      {isOpen && (filteredOptions.length > 0 || canAddCustom) && createPortal(
-        <div
-          ref={dropdownRef}
-          className="max-h-56 overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl"
-          style={{
-            position: 'fixed',
-            top: dropdownStyle.top,
-            left: dropdownStyle.left,
-            width: dropdownStyle.width,
-            zIndex: 1400,
-          }}
-        >
-          {filteredOptions.map((option) => (
-            <button
-              key={option.value.toLowerCase()}
-              type="button"
-              onClick={() => addTag(option.value)}
-              className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100"
+      {isOpen &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            className="tag-picker-panel"
+            dir="rtl"
+            style={{
+              position: "fixed",
+              top: dropdownStyle.top,
+              left: dropdownStyle.left,
+              width: dropdownStyle.width,
+              maxHeight: dropdownStyle.maxHeight,
+              transform: dropdownStyle.above ? "translateY(-100%)" : undefined,
+              zIndex: 1400,
+            }}
+          >
+            {dropdownStyle.maxHeight > 120 && (
+              <div className="tag-picker-toolbar">
+                {categories.length ? (
+                  <select
+                    aria-label={`تصفية ${label} حسب المجال`}
+                    value={category}
+                    onChange={(event) => {
+                      setCategory(event.target.value);
+                      setActiveIndex(-1);
+                    }}
+                  >
+                    <option value="">جميع المجالات</option>
+                    {categories.map((group) => (
+                      <option key={group} value={group}>
+                        {group}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span>الخيارات المتاحة</span>
+                )}
+                <span className="tag-picker-count">
+                  {filteredOptions.length} نتيجة
+                </span>
+              </div>
+            )}
+            <div
+              id={`${id}-options`}
+              className="tag-picker-results"
+              role="listbox"
+              aria-label={label}
             >
-              <span>{option.label}</span>
-              <span className="text-xs text-slate-400">إضافة</span>
-            </button>
-          ))}
-
-          {canAddCustom && (
-            <button
-              type="button"
-              onClick={() => addTag(query)}
-              className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-teal-700 transition hover:bg-teal-50"
-            >
-              <span>{query.trim()}</span>
-              <span className="text-xs">Custom</span>
-            </button>
-          )}
-        </div>,
-        document.body,
-      )}
+              {filteredOptions.map((option, index) => (
+                <button
+                  key={option.value.toLowerCase()}
+                  id={`${id}-option-${index}`}
+                  type="button"
+                  role="option"
+                  aria-selected={activeIndex === index}
+                  data-option-index={index}
+                  onClick={() => {
+                    addTag(option.value);
+                    setActiveIndex(-1);
+                  }}
+                  className="tag-picker-option"
+                >
+                  <span className="tag-picker-option-label">
+                    <bdi>{option.label}</bdi>
+                    {option.group && <small>{option.group}</small>}
+                  </span>
+                  <span className="tag-picker-add">إضافة</span>
+                </button>
+              ))}
+              {!filteredOptions.length && (
+                <p className="tag-picker-empty">
+                  لا توجد نتائج مطابقة. جرّب كلمة أخرى
+                  {category ? " أو غيّر المجال." : "."}
+                </p>
+              )}
+              {canAddCustom && (
+                <button
+                  type="button"
+                  className="tag-picker-option tag-picker-custom"
+                  onClick={() => addTag(query)}
+                >
+                  <span className="tag-picker-option-label">
+                    {query.trim()}
+                    <small>خيار مخصص</small>
+                  </span>
+                  <span className="tag-picker-add">إضافة</span>
+                </button>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
-  )
+  );
 }

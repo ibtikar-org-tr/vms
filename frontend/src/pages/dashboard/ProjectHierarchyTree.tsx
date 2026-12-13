@@ -47,7 +47,7 @@ function getMaxDepth(projects: VmsProject[]) {
 
 function TreeSkeleton() {
   return (
-    <div className="mt-5 flex min-h-56 items-center justify-center rounded-2xl border border-slate-100 bg-linear-to-b from-slate-50 to-white p-8">
+    <div className="mt-5 flex min-h-56 items-center justify-center overflow-hidden rounded-2xl border border-slate-100 bg-linear-to-b from-slate-50 to-white p-8">
       <div className="flex flex-col items-center gap-4">
         <div className="h-10 w-36 animate-pulse rounded-xl bg-slate-200" />
         <div className="flex items-start gap-10">
@@ -79,7 +79,7 @@ interface TooltipPosition {
   y: number
 }
 
-function ProjectTreeTooltip({ project, position }: { project: VmsProject; position: TooltipPosition }) {
+function ProjectTreeTooltip({ project, position, restricted }: { project: VmsProject; position: TooltipPosition; restricted: boolean }) {
   const description = project.description?.trim()
 
   return (
@@ -95,11 +95,16 @@ function ProjectTreeTooltip({ project, position }: { project: VmsProject; positi
     >
       <p className="mt-2 text-xs text-slate-500">
         <span className="font-medium text-slate-700">المسؤول:</span>{' '}
-        {project.ownerDisplayName ?? project.owner}
+        {project.ownerDisplayName || 'الاسم غير متاح'}
       </p>
       <p className="mt-2 text-xs leading-relaxed text-slate-600">
         {description}
       </p>
+      {restricted && (
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium leading-relaxed text-amber-900">
+          لست مشاركاً في هذا المشروع؛ ستظهر تفاصيله في حال انضمامك إليه.
+        </p>
+      )}
     </div>
   )
 }
@@ -499,7 +504,7 @@ export function ProjectHierarchyTree({ clickableProjectIds = [] }: ProjectHierar
       ) : null}
 
       {hoveredProject && tooltipPosition ? (
-        <ProjectTreeTooltip project={hoveredProject} position={tooltipPosition} />
+        <ProjectTreeTooltip project={hoveredProject} position={tooltipPosition} restricted={!clickableProjectIdSet.has(hoveredProject.id)} />
       ) : null}
     </section>
   )

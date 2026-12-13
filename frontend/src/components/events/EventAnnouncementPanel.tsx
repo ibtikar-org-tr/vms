@@ -74,10 +74,12 @@ export function EventAnnouncementPanel({ eventId, eventName }: { eventId: string
   }, [eventId])
 
   useEffect(() => {
-    void loadAnnouncements().catch(() => {
-      setAnnouncements([])
-    })
-  }, [loadAnnouncements])
+    let live = true
+    void fetchEventAnnouncements(eventId).then(payload => {
+      if (live) { setAnnouncements(payload.announcements); setAudience(payload.audience) }
+    }).catch(() => { if (live) setAnnouncements([]) })
+    return () => { live = false }
+  }, [eventId])
 
   async function copyText(label: string, value: string) {
     await navigator.clipboard.writeText(value)
@@ -118,7 +120,7 @@ export function EventAnnouncementPanel({ eventId, eventName }: { eventId: string
       }
 
       announcement = next.announcement
-      needsContinue = Boolean(next.queued) ? false : next.needsContinue
+      needsContinue = next.queued ? false : next.needsContinue
       setProgress(announcement)
       if (next.queued) {
         setWatchingId(announcement.id)

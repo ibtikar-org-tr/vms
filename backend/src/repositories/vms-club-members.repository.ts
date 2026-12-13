@@ -22,7 +22,7 @@ function mapClubMemberRow(row: ClubMemberRow): ClubMemberRecord {
     clubId: row.club_id,
     membershipNumber: row.membership_number,
     status: row.status,
-    displayName: row.membership_number,
+    displayName: 'الاسم غير متاح',
   }
 }
 

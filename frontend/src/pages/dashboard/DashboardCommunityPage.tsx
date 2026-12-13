@@ -1,106 +1,142 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Trophy } from 'lucide-react'
-import { fetchLeaderboard } from '../../api/vms'
-import { CommunityLeaderboard } from '../../components/dashboard/community/CommunityLeaderboard'
-import type { VmsLeaderboardEntry, VmsLeaderboardViewer } from '../../types/vms'
-
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { CommunityAdminTools } from "../../components/dashboard/community/CommunityAdminTools";
+import { Medal } from "lucide-react";
+import { apiGetJson } from "../../api/client";
+import type { EngagementMember } from "../../components/dashboard/AchievementsPanel";
+import "../../components/dashboard/achievements.css";
+const hours = (m: EngagementMember) =>
+  (m.metrics.minutes / 60).toLocaleString("en-GB", {
+    maximumFractionDigits: 2,
+  });
 export function DashboardCommunityPage() {
-  const [entries, setEntries] = useState<VmsLeaderboardEntry[]>([])
-  const [viewer, setViewer] = useState<VmsLeaderboardViewer | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [hasError, setHasError] = useState(false)
-
-  const loadLeaderboard = useCallback(async () => {
-    setIsLoading(true)
-    setHasError(false)
-
-    try {
-      const payload = await fetchLeaderboard()
-      setEntries(payload.entries)
-      setViewer(payload.viewer)
-    } catch {
-      setHasError(true)
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
-
+  const [data, setData] = useState<{
+      members: EngagementMember[];
+      leaders: EngagementMember[];
+      total: number;
+    } | null>(null),
+    [query, setQuery] = useState(""),
+    [offset, setOffset] = useState(0),
+    [error, setError] = useState(""),
+    [loading, setLoading] = useState(true);
   useEffect(() => {
-    const controller = new AbortController()
-
-    void (async () => {
-      try {
-        const payload = await fetchLeaderboard()
-
-        if (!controller.signal.aborted) {
-          setEntries(payload.entries)
-          setViewer(payload.viewer)
-          setHasError(false)
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setHasError(true)
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false)
-        }
-      }
-    })()
-
+    let live = true;
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError("");
+      void apiGetJson<NonNullable<typeof data>>(
+        `/engagement/community?q=${encodeURIComponent(query)}&offset=${offset}`,
+      )
+        .then((value) => {
+          if (live) setData(value);
+        })
+        .catch(() => {
+          if (live)
+            setError("تعذّر تحميل المجتمع. أعد فتح الصفحة للمحاولة مجدداً.");
+        })
+        .finally(() => {
+          if (live) setLoading(false);
+        });
+    }, 180);
     return () => {
-      controller.abort()
-    }
-  }, [])
-
-  const viewerIndex = entries.findIndex((entry) => entry.isViewer)
-  const viewerRank = viewerIndex >= 0 ? viewerIndex + 1 : viewer?.rank
-
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [query, offset]);
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700">
-            <Trophy className="h-5 w-5" aria-hidden />
-          </span>
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900 sm:text-xl">المجتمع</h2>
-            <p className="mt-1 text-sm text-slate-500">لوحة المتصدرين حسب النقاط المكتسبة من المهام والأنشطة.</p>
-            <p className="mt-1 text-xs text-slate-500">تنافس مع الأعضاء، أكمل المهام، وارتقِ في الترتيب.</p>
-          </div>
+    <section className="catalog-page">
+      <h1 className="workspace-section-title">المجتمع</h1>
+      <p className="mt-2 text-sm text-slate-600">
+        أثر مشاركتكم بالساعات المعتمدة۔ افتح ملف أي عضو للاطّلاع على أوسمته
+        ومساهماته۔
+      </p>
+      <CommunityAdminTools />
+      {!!data?.leaders.length && (
+        <div
+          className="community-leaders"
+          aria-label="المراكز الثلاثة حسب الساعات المعتمدة"
+        >
+          {data.leaders.map((m, i) => (
+            <Link
+              key={m.membershipNumber}
+              to={`/members/${m.membershipNumber}`}
+            >
+              <Medal size={30} color={["#a77b20", "#687c8a", "#a36941"][i]} />
+              <h3>
+                {["المركز الأول", "المركز الثاني", "المركز الثالث"][i]} ·{" "}
+                {m.name}
+              </h3>
+              <p>{hours(m)} ساعة معتمدة</p>
+            </Link>
+          ))}
         </div>
-
-        {!isLoading && !hasError ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex w-fit rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
-              أفضل 3 أعضاء
-            </span>
-            {viewerRank ? (
-              <span className="inline-flex w-fit rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-                ترتيبك: {viewerRank}
+      )}
+      <label className="mt-5 block text-sm font-semibold">
+        البحث عن عضو
+        <input
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOffset(0);
+          }}
+          placeholder="اسم العضو أو رقم العضوية"
+          className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5"
+        />
+      </label>
+      {error && (
+        <p role="alert" className="mt-4 text-red-700">
+          {error}
+        </p>
+      )}
+      {loading ? (
+        <p className="py-6 text-sm text-slate-600">جارٍ تحميل الأعضاء…</p>
+      ) : (
+        <div className="community-members">
+          {data?.members.map((m) => (
+            <Link
+              className="community-person"
+              key={m.membershipNumber}
+              to={`/members/${m.membershipNumber}`}
+            >
+              <div>
+                <h3>{m.name}</h3>
+                <p>
+                  {m.roleLabel} · رقم العضوية {m.membershipNumber}
+                </p>
+                <p>
+                  <strong className="text-emerald-800">{hours(m)}</strong> ساعة
+                  تطوّع كاملة
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-emerald-800">
+                زيارة الملف
               </span>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-
-      {isLoading ? <CommunityLeaderboard.Skeleton /> : null}
-
-      {hasError ? (
-        <div className="mt-6 rounded-2xl border border-red-100 bg-red-50/60 px-4 py-5 text-center">
-          <p className="text-sm font-medium text-red-800">تعذر تحميل لوحة المتصدرين.</p>
-          <p className="mt-1 text-xs text-red-700/90">تحقق من الاتصال ثم أعد المحاولة.</p>
+            </Link>
+          ))}
+          {!data?.members.length && (
+            <p className="py-5 text-sm">لا يوجد أعضاء يطابقون البحث.</p>
+          )}
+        </div>
+      )}
+      {!!data && data.total > 50 && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
           <button
-            type="button"
-            onClick={() => void loadLeaderboard()}
-            className="mt-4 inline-flex items-center justify-center rounded-xl border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-800 transition hover:bg-red-50"
+            className="ops-button"
+            disabled={offset === 0 || loading}
+            onClick={() => setOffset(Math.max(0, offset - 50))}
           >
-            إعادة المحاولة
+            السابق
+          </button>
+          <span>عدد الأعضاء: {data.total}</span>
+          <button
+            className="ops-button"
+            disabled={offset + 50 >= data.total || loading}
+            onClick={() => setOffset(offset + 50)}
+          >
+            التالي
           </button>
         </div>
-      ) : null}
-
-      {!isLoading && !hasError ? <CommunityLeaderboard entries={entries} viewer={viewer} /> : null}
+      )}
     </section>
-  )
+  );
 }

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
+import { forwardRef, useImperativeHandle, useState } from 'react'
 import type { MentionableMember } from './mentionable-members'
 
 export interface MemberMentionListProps {
@@ -24,7 +24,7 @@ function memberRoleLabel(role?: string) {
   }
 
   if (role === 'member') {
-    return 'عضو'
+    return 'متطوع'
   }
 
   return null
@@ -34,9 +34,8 @@ export const MemberMentionList = forwardRef<MemberMentionListHandle, MemberMenti
   function MemberMentionList({ items, command }, ref) {
     const [selectedIndex, setSelectedIndex] = useState(0)
 
-    useEffect(() => {
-      setSelectedIndex(0)
-    }, [items])
+    const [previousItems, setPreviousItems] = useState(items)
+    if (previousItems !== items) { setPreviousItems(items); setSelectedIndex(0) }
 
     const selectItem = (index: number) => {
       const item = items[index]

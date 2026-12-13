@@ -123,8 +123,7 @@ async function enrichEventRegistrationsWithDisplayNames<
       displayName:
         memberName ||
         registration.guestName?.trim() ||
-        registration.membershipNumber ||
-        registration.guestEmail ||
+        (registration.membershipNumber ? 'الاسم غير متاح' : null) ||
         'زائر',
     }
   })

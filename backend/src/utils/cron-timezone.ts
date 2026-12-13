@@ -23,7 +23,7 @@ export function getYesterdayYmd(now: Date, timeZone: string): string {
 export function addDaysToYmd(ymd: string, days: number): string {
   const [year, month, day] = ymd.split('-').map(Number)
   const utc = Date.UTC(year, month - 1, day + days)
-  return utc.toISOString().slice(0, 10)
+  return new Date(utc).toISOString().slice(0, 10)
 }
 
 /** Whole calendar days between two YYYY-MM-DD strings (timezone-agnostic date math). */

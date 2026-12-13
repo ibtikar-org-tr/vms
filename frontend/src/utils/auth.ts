@@ -66,6 +66,7 @@ export function setStoredUser(user: AuthUser) {
   }
 
   window.localStorage.setItem(AUTH_USER_STORAGE_KEY, JSON.stringify(user))
+  window.dispatchEvent(new Event('member-auth-updated'))
 }
 
 export function setStoredSession(user: AuthUser, accessToken: string) {
@@ -80,6 +81,7 @@ export function clearStoredAuth() {
 
   window.localStorage.removeItem(AUTH_USER_STORAGE_KEY)
   window.localStorage.removeItem(AUTH_ACCESS_STORAGE_KEY)
+  window.dispatchEvent(new Event('member-auth-updated'))
 }
 
 /** @deprecated Use clearStoredAuth */

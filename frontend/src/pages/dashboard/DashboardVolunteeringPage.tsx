@@ -148,14 +148,14 @@ export function DashboardVolunteeringPage() {
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
+    <section className="catalog-page">
+      <div className="catalog-heading-row">
+        <div className="workspace-section-heading flex items-start gap-3">
           <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700">
             <HeartHandshake className="h-5 w-5" aria-hidden />
           </span>
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 sm:text-xl">التطوع</h2>
+            <h1 className="workspace-section-title">التطوع</h1>
             <p className="mt-1 text-sm text-slate-500">الفرص التطوعية المفتوحة عبر جميع المشاريع.</p>
             <p className="mt-1 text-xs text-slate-500">تصفّح الفرص، تابع طلباتك، وقدّم مباشرة من هذه الصفحة.</p>
           </div>

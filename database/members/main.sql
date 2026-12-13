@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS user_skills (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     type TEXT NOT NULL CHECK (type IN ('skill', 'interest')),
-    PRIMARY KEY (membership_number, skill_id)
+    PRIMARY KEY (membership_number, skill_id, type)
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_skills_membership_number ON user_skills(membership_number);
@@ -85,3 +85,14 @@ CREATE TRIGGER IF NOT EXISTS update_user_skills_updated_at AFTER UPDATE ON user_
 BEGIN
     UPDATE user_skills SET updated_at = datetime('now') WHERE membership_number = NEW.membership_number AND skill_id = NEW.skill_id;
 END;
+
+-- Local account deletion and anonymous historical totals.
+CREATE TABLE IF NOT EXISTS account_deletion_jobs (
+ membership_number TEXT PRIMARY KEY,
+ state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','completed')),
+ requested_at TEXT NOT NULL DEFAULT (datetime('now')),
+ completed_at TEXT
+);
+CREATE TRIGGER IF NOT EXISTS prevent_retired_membership_reuse BEFORE INSERT ON users
+WHEN EXISTS(SELECT 1 FROM account_deletion_jobs WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'membership_number_retired'); END;

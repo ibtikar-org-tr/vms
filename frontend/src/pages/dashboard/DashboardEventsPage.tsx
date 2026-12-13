@@ -40,10 +40,10 @@ export function DashboardEventsPage() {
   }, [])
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="catalog-page">
+      <div className="workspace-section-heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900 sm:text-xl">الفعاليات</h2>
+          <h1 className="workspace-section-title">الفعاليات</h1>
           <p className="mt-1 text-sm text-slate-500">الفعاليات المنشورة داخل المجتمع.</p>
           <p className="mt-1 text-xs text-slate-500">إضافة الفعاليات تتم من صفحة المشروع بواسطة مالك المشروع أو مديريه.</p>
         </div>

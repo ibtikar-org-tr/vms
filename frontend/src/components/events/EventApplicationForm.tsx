@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ClipboardList } from 'lucide-react'
 import {
@@ -100,9 +100,9 @@ export const EventApplicationForm = forwardRef<EventApplicationFormHandle, Event
       return () => {
         cancelled = true
       }
-    }, [eventId, user])
+    }, [eventId, user, onSubmitted])
 
-    async function submitApplication() {
+    const submitApplication = useCallback(async () => {
       if (submission) {
         return true
       }
@@ -159,7 +159,7 @@ export const EventApplicationForm = forwardRef<EventApplicationFormHandle, Event
       } finally {
         setIsSubmitting(false)
       }
-    }
+    }, [submission, applicantEmail, requireApplicantContact, applicantName, applicantPhone, fields, answers, eventId, user, onSubmitted])
 
     useImperativeHandle(ref, () => ({
       submit: submitApplication,
@@ -168,7 +168,7 @@ export const EventApplicationForm = forwardRef<EventApplicationFormHandle, Event
         email: (submission?.applicantEmail ?? applicantEmail).trim(),
         phone: (submission?.applicantPhone ?? applicantPhone).trim(),
       }),
-    }), [applicantEmail, applicantName, applicantPhone, answers, eventId, fields, requireApplicantContact, submission, user])
+    }), [applicantEmail, applicantName, applicantPhone, submission, submitApplication])
 
     if (fields.length === 0) {
       return null

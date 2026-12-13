@@ -52,7 +52,7 @@ export function ChangePasswordCard() {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
       <div className="mb-6 flex items-start gap-3">
-        <div className="rounded-xl bg-slate-950 p-3 text-white">
+        <div className="rounded-xl bg-[var(--workspace-accent)] p-3 text-[#f6f7f2]">
           <KeyRound className="h-5 w-5" aria-hidden />
         </div>
         <div>
@@ -151,7 +151,7 @@ export function ChangePasswordCard() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="inline-flex w-full items-center justify-center rounded-xl bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-500 md:w-auto md:self-start"
+          className="inline-flex w-full items-center justify-center rounded-xl bg-[var(--workspace-accent)] px-5 py-2.5 text-sm font-semibold text-[#f6f7f2] shadow-sm transition hover:bg-[#0d5146] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6b16b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 md:w-auto md:self-start"
         >
           {isSubmitting ? 'جارٍ التحديث...' : 'تحديث كلمة المرور'}
         </button>

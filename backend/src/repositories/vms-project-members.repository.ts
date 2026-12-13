@@ -12,7 +12,7 @@ function mapProjectMemberRow(row: ProjectMemberRow) {
     projectId: row.project_id,
     membershipNumber: row.membership_number,
     role: row.role,
-    displayName: row.membership_number,
+    displayName: 'الاسم غير متاح',
   }
 }
 
@@ -105,16 +105,6 @@ export async function updateProjectMember(
   const updates: string[] = []
   const values: unknown[] = []
 
-  if (input.projectId !== undefined) {
-    updates.push('project_id = ?')
-    values.push(input.projectId)
-  }
-
-  if (input.membershipNumber !== undefined) {
-    updates.push('membership_number = ?')
-    values.push(input.membershipNumber)
-  }
-
   if (input.role !== undefined) {
     updates.push('role = ?')
     values.push(input.role)
@@ -129,9 +119,7 @@ export async function updateProjectMember(
     .bind(...values, projectId, membershipNumber)
     .run()
 
-  const nextProjectId = input.projectId ?? projectId
-  const nextMembershipNumber = input.membershipNumber ?? membershipNumber
-  return getProjectMember(db, nextProjectId, nextMembershipNumber)
+  return getProjectMember(db, projectId, membershipNumber)
 }
 
 export async function deleteProjectMember(db: D1DatabaseLike, projectId: string, membershipNumber: string) {

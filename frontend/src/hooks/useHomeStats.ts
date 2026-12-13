@@ -47,7 +47,9 @@ function parseStatsResponse(payload: unknown): HomeStatsResponse | null {
     })
     .filter((item): item is { group: string; count: number } => item !== null)
 
+  const volunteering = candidate.volunteering as Record<string, unknown> | undefined
   return {
+    volunteering: volunteering && ['volunteers','participants','events','hours'].every(k => isFiniteNumber(volunteering[k])) ? volunteering as unknown as NonNullable<HomeStatsResponse['volunteering']> : null,
     overview: {
       totalMembers: isFiniteNumber(overview.totalMembers) ? overview.totalMembers : 0,
       cycleGrowthPercentage: isFiniteNumber(overview.cycleGrowthPercentage) ? overview.cycleGrowthPercentage : 0,

@@ -6,9 +6,7 @@ import {
   MapPin,
   Calendar,
   PencilLine,
-  Link2,
-  Sparkles,
-  Ticket,
+  Link2,  Ticket,
   Users,
   ArrowRight,
   ExternalLink,
@@ -1354,26 +1352,7 @@ export function DashboardEventDetailsPage() {
         </div>
       </article>
 
-      <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ring-1 ring-slate-900/5 sm:p-6">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <Sparkles className="h-5 w-5 text-amber-500" strokeWidth={1.5} />
-          <h2 className="text-base font-semibold text-slate-900">المهارات</h2>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {Object.keys(eventItem.skills ?? {}).length === 0 ? (
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">لا توجد مهارات مرتبطة</span>
-          ) : null}
-          {Object.entries(eventItem.skills ?? {}).map(([skillName, skillType]) => (
-            <span
-              key={skillName}
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-linear-to-br from-white to-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 shadow-sm"
-            >
-              {skillName}
-              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-600">{skillType}</span>
-            </span>
-          ))}
-        </div>
-      </article>
+      <></>
 
       {eventItem.associatedUrls && Object.keys(eventItem.associatedUrls).length > 0 ? (
         <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ring-1 ring-slate-900/5 sm:p-6">

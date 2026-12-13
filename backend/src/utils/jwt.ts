@@ -77,7 +77,7 @@ export async function getJwks(bindings: AppBindings): Promise<{ keys: JsonWebKey
   return { keys: [publicJwk] }
 }
 
-export async function createAccessToken(bindings: AppBindings, user: AuthUser): Promise<string> {
+export async function createAccessToken(bindings: AppBindings, user: AuthUser, sessionId?: string): Promise<string> {
   const now = Math.floor(Date.now() / 1000)
   const header = {
     alg: 'RS256',
@@ -92,6 +92,7 @@ export async function createAccessToken(bindings: AppBindings, user: AuthUser): 
     type: 'access',
     iat: now,
     exp: now + ACCESS_TOKEN_TTL_SECONDS,
+    ...(sessionId ? { sid: sessionId } : {}),
   }
 
   const headerEncoded = bytesToBase64Url(new TextEncoder().encode(JSON.stringify(header)))
@@ -170,6 +171,11 @@ export async function verifyAccessToken(
   }
 
   if (exp <= Math.floor(Date.now() / 1000)) return null
+  const sid = 'sid' in payload && typeof payload.sid === 'string' ? payload.sid : undefined
+  if (sid) {
+    const session = await bindings.VMS_LOGS_DB.prepare("SELECT id FROM refresh_tokens WHERE id=? AND membership_number=? AND revoked_at IS NULL AND julianday(expires_at)>julianday('now')").bind(sid,sub).first()
+    if (!session) return null
+  }
 
   return {
     iss: VMS_JWT_ISSUER,
@@ -179,6 +185,7 @@ export async function verifyAccessToken(
     type: 'access',
     exp,
     iat: 'iat' in payload && typeof payload.iat === 'number' ? payload.iat : 0,
+    ...(sid ? { sid } : {}),
   }
 }
 

@@ -17,7 +17,7 @@ export function buildMentionableMembers(
   for (const member of projectMembers) {
     byNumber.set(member.membershipNumber, {
       id: member.membershipNumber,
-      label: member.displayName?.trim() || member.membershipNumber,
+      label: member.displayName?.trim() || 'الاسم غير متاح',
       color: colorForMembershipNumber(member.membershipNumber),
       role: member.role,
     })
@@ -26,7 +26,7 @@ export function buildMentionableMembers(
   if (project?.owner && !byNumber.has(project.owner)) {
     byNumber.set(project.owner, {
       id: project.owner,
-      label: project.owner,
+      label: project.ownerDisplayName || 'الاسم غير متاح',
       color: colorForMembershipNumber(project.owner),
       role: 'owner',
     })

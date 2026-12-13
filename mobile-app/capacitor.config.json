@@ -1,0 +1,18 @@
+{
+  "appId": "com.ibtikar.vms.local",
+  "appName": "ابتكار",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "server": { "androidScheme": "https", "hostname": "localhost" },
+  "android": { "allowMixedContent": true, "backgroundColor": "#103c34", "webContentsDebuggingEnabled": true },
+  "ios": { "contentInset": "automatic", "backgroundColor": "#103c34", "preferredContentMode": "mobile" },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "LocalNotifications": { "smallIcon": "ic_stat_ibtikar", "iconColor": "#164e40", "sound": "ibtikar_message.wav" },
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert", "banner", "list"] },
+    "SplashScreen": { "launchAutoHide": false, "launchShowDuration": 500, "launchFadeOutDuration": 150, "backgroundColor": "#103c34", "showSpinner": false, "androidSplashResourceName": "launch_background" },
+    "StatusBar": { "style": "DARK", "backgroundColor": "#103c34", "overlaysWebView": false },
+    "SystemBars": { "insetsHandling": "disable", "style": "LIGHT" },
+    "Keyboard": { "resize": "body", "resizeOnFullScreen": false }
+  }
+}

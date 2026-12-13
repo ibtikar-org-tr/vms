@@ -283,7 +283,7 @@ export async function listAssemblyMemberContacts(db: D1DatabaseLike, membershipN
   return result.results.map((row) => ({
     membershipNumber: row.membershipNumber,
     email: row.email?.trim().toLowerCase() || '',
-    displayName: row.arName?.trim() || row.enName?.trim() || row.membershipNumber,
+    displayName: row.arName?.trim() || row.enName?.trim() || 'الاسم غير متاح',
     phoneNumber: row.phoneNumber?.trim() || null,
     telegramUsername: row.telegramUsername?.replace(/^@/, '').trim() || null,
   }))

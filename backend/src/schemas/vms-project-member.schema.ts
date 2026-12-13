@@ -16,10 +16,9 @@ export const createProjectMemberSchema = z.object({
 
 export const updateProjectMemberSchema = z
   .object({
-    projectId: requiredTrimmedString.optional(),
-    membershipNumber: requiredTrimmedString.optional(),
     role: assignableProjectMemberRoleSchema.optional(),
   })
+  .strict()
   .refine((payload) => Object.keys(payload).length > 0, 'At least one field is required')
 
 export const projectMemberParamsSchema = z.object({

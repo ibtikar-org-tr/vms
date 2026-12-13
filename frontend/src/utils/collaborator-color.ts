@@ -5,5 +5,11 @@ export function colorForMembershipNumber(membershipNumber: string) {
   }
 
   const hue = Math.abs(hash) % 360
-  return `hsl(${hue} 70% 45%)`
+  // Collaboration caret requires a six-digit hexadecimal color.
+  const lightness = 0.45, amplitude = 0.7 * lightness
+  const channel = (n: number) => {
+    const k = (n + hue / 30) % 12
+    return Math.round(255 * (lightness - amplitude * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0')
+  }
+  return `#${channel(0)}${channel(8)}${channel(4)}`
 }

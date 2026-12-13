@@ -75,6 +75,7 @@ export function DashboardAgendaPage() {
         const nextAgenda = buildAgendaData({
           tasks: payload.tasks,
           events: payload.events,
+          participations: payload.participations,
           unscheduledTasks: unscheduledTasksRef.current,
         })
 
@@ -116,12 +117,12 @@ export function DashboardAgendaPage() {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
+        <div className="workspace-section-heading flex items-start gap-3">
           <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700">
             <CalendarCheck className="h-5 w-5" aria-hidden />
           </span>
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 sm:text-xl">جدولي</h2>
+            <h1 className="workspace-section-title">جدولي</h1>
             <p className="mt-1 text-sm text-slate-500">
               عرض شهري لمهامك وفعالياتك — يتم تحميل شهر واحد في كل مرة.
             </p>

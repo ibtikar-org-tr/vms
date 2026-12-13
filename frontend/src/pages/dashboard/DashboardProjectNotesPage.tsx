@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { FiArrowRight, FiEdit2, FiPlus, FiTrash2, FiX } from 'react-icons/fi'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -11,8 +11,8 @@ import {
   fetchProjectNotes,
   updateProjectNote,
 } from '../../api/vms'
-import { CollaborativeNoteEditor } from '../../components/dashboard/project-notes/CollaborativeNoteEditor'
-import { CollaborativeMarkdownEditor } from '../../components/dashboard/project-notes/CollaborativeMarkdownEditor'
+const CollaborativeNoteEditor = lazy(() => import('../../components/dashboard/project-notes/CollaborativeNoteEditor').then(module => ({ default: module.CollaborativeNoteEditor })))
+const CollaborativeMarkdownEditor = lazy(() => import('../../components/dashboard/project-notes/CollaborativeMarkdownEditor').then(module => ({ default: module.CollaborativeMarkdownEditor })))
 import { buildMentionableMembers } from '../../components/dashboard/project-notes/mentionable-members'
 import { resolveOnlineNoteUsers } from '../../components/dashboard/project-notes/NoteOnlineUsers'
 import { NoteListPresence } from '../../components/dashboard/project-notes/NoteListPresence'
@@ -148,7 +148,7 @@ export function DashboardProjectNotesPage() {
       return false
     }
 
-    return project.owner === user.membershipNumber || managerMembershipNumbers.has(user.membershipNumber)
+    return project.canManage === true || project.owner === user.membershipNumber || managerMembershipNumbers.has(user.membershipNumber)
   }, [managerMembershipNumbers, project, user])
 
   const currentMembership = useMemo(
@@ -158,8 +158,8 @@ export function DashboardProjectNotesPage() {
 
   const canCollaborateOnNotes = Boolean(
     user?.membershipNumber &&
-      (project?.owner === user.membershipNumber ||
-        (currentMembership != null && currentMembership.role !== 'observer')),
+      (project?.canManage === true || project?.owner === user.membershipNumber ||
+        currentMembership != null),
   )
 
   const canEditSelectedNote = selectedNote?.canEdit ?? canCollaborateOnNotes
@@ -170,7 +170,7 @@ export function DashboardProjectNotesPage() {
     }
 
     const member = projectMembers.find((item) => item.membershipNumber === user.membershipNumber)
-    return member?.displayName?.trim() || user.membershipNumber
+    return member?.displayName?.trim() || 'الاسم غير متاح'
   }, [projectMembers, user?.membershipNumber])
 
   const memberDisplayNameByNumber = useMemo(
@@ -526,7 +526,7 @@ export function DashboardProjectNotesPage() {
                           {selectedNote.title}
                         </h3>
                         <p className="truncate text-[11px] text-[#a39e98]">
-                          أنشأها {selectedNote.createdByDisplayName ?? selectedNote.createdBy} • آخر تحديث{' '}
+                          أنشأها {selectedNote.createdByDisplayName || 'الاسم غير متاح'} • آخر تحديث{' '}
                           {formatDateEnCA(selectedNote.updatedAt)}
                         </p>
                       </div>
@@ -570,6 +570,7 @@ export function DashboardProjectNotesPage() {
                 </div>
               ) : null}
 
+              <Suspense fallback={<p role="status" className="p-4 text-sm text-emerald-800">جارٍ تحميل المحرر…</p>}>
               {selectedNote.contentType === 'markdown' ? (
                 <CollaborativeMarkdownEditor
                   noteId={selectedNote.id}
@@ -599,6 +600,7 @@ export function DashboardProjectNotesPage() {
                   mentionableMembers={mentionableMembers}
                 />
               )}
+              </Suspense>
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-dashed border-[#e6e6e6] bg-white px-6 text-center">

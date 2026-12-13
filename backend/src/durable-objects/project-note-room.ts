@@ -67,7 +67,7 @@ export class ProjectNoteRoom extends DurableObject<AppBindings> {
     }
 
     const membershipNumber = url.searchParams.get('membershipNumber')?.trim() || ''
-    const displayName = url.searchParams.get('displayName')?.trim() || membershipNumber
+    const displayName = url.searchParams.get('displayName')?.trim() || 'الاسم غير متاح'
     if (!membershipNumber) {
       return new Response('Missing membership number.', { status: 400 })
     }
@@ -397,7 +397,7 @@ export class ProjectNoteRoom extends DurableObject<AppBindings> {
 
       byMember.set(attachment.membershipNumber, {
         membershipNumber: attachment.membershipNumber,
-        displayName: attachment.displayName || attachment.membershipNumber,
+        displayName: attachment.displayName || 'الاسم غير متاح',
         noteId: attachment.focusedNoteId,
       })
     }
@@ -445,7 +445,7 @@ export class ProjectNoteRoom extends DurableObject<AppBindings> {
 
     return {
       membershipNumber: value.membershipNumber,
-      displayName: value.displayName || value.membershipNumber,
+      displayName: value.displayName || 'الاسم غير متاح',
       focusedNoteId: value.focusedNoteId ?? null,
       awarenessIds: Array.isArray(value.awarenessIds) ? value.awarenessIds : [],
     }

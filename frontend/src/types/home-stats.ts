@@ -20,6 +20,7 @@ export interface HomeStatsAgeDistributionItem {
 }
 
 export interface HomeStatsResponse {
+  volunteering: { volunteers: number; participants: number; events: number; hours: number } | null
   overview: HomeStatsOverview
   genderDistribution: HomeStatsGenderDistribution
   ageDistribution: HomeStatsAgeDistributionItem[]
