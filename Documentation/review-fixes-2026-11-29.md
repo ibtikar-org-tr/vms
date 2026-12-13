@@ -33,18 +33,5 @@
 
 استُخدم حد تجزئة متوافق مع بيئة الخادم الحالية، وترقية أوسع لآلية تجزئة كلمات المرور تتطلب قياس الموارد على الاستضافة الفعلية. بقي استثناءان محددان وموثّقان في فحص الواجهة لتكامل مؤشر المحرر وقياس موضع قائمة منبثقة، مع إبقاء قواعد الفحص عامة فعالة.
 
-## الأدلة
-
-[نتائج التحقق التفصيلية](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/Documentation/review-fixes-2026-11-29-summary.json)
-
-[اختبارات الصلاحيات والوظائف النهائية](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/review-final-regression.log)
-
-[اختبارات المتصفح النهائية](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/review-browser-result.log)
-
-[تجربة ترحيلات قواعد البيانات](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/review-migration-rehearsal.log)
-
-[تجربة الاستعادة المعزولة](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/review-final-restore.log)
-
-[فحص جودة الواجهة](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/review-final-lint.log)
-
-[سجل بناء الواجهة](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/review-final-build.log)
+## الأدلة
+يمكن إعادة تنفيذ الفحوصات من [دليل التشغيل والمراجعة](fork-review-workflow.md). تحفظ نتائج التشغيل محليًا ولا تُنشر مع المستودع.

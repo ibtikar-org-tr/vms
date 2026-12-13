@@ -33,7 +33,7 @@
 
 **معيار القبول:** يُرفض طلب تغيير المشروع أو الشخص، ولا يتغير أي سجل عند الرفض، حتى لو كان المستخدم مديراً في المشروع الأصلي.
 
-مرجع الكود: [مخطط تعديل العضوية](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/src/schemas/vms-project-member.schema.ts:17)، [كتابة هوية العضوية والمشروع](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/src/repositories/vms-project-members.repository.ts:109)، [التحقق في مسار تعديل المشارك](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/src/routes/vms-project-members.route.ts:245).
+مرجع الكود: [مخطط تعديل العضوية](../backend/src/schemas/vms-project-member.schema.ts#L17)، [كتابة هوية العضوية والمشروع](../backend/src/repositories/vms-project-members.repository.ts#L109)، [التحقق في مسار تعديل المشارك](../backend/src/routes/vms-project-members.route.ts#L245).
 
 ### ب — عضو عادي يستطيع تغيير صور فعاليات وأندية لا يديرها
 
@@ -45,7 +45,7 @@
 
 **الإصلاح:** استخدام تحقق إدارة الفعالية قبل الرفع، وتحقق إدارة مشروع النادي قبل أي كتابة إلى تخزين الملفات. يشمل الاختبار عضواً عادياً ومراقباً ومدير مشروع آخر، إضافة إلى الإدارة المخوّلة. يُفضّل أيضاً كتابة الصورة الجديدة بنجاح قبل التخلص من القديمة، وتثبيت نوع المحتوى والتحقق من الملف الفعلي.
 
-مرجع الكود: [رفع صورة الفعالية](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/src/routes/images.route.ts:130)، [رفع صورة النادي](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/src/routes/images.route.ts:183).
+مرجع الكود: [رفع صورة الفعالية](../backend/src/routes/images.route.ts#L130)، [رفع صورة النادي](../backend/src/routes/images.route.ts#L183).
 
 ### ج — حذف مهارة مشتركة يؤثر في اهتمامات أشخاص آخرين
 
@@ -59,7 +59,7 @@
 
 هذه حالة مختلفة عن إصلاح زر حفظ الملف السابق: قد يتم الحفظ بنجاح ثم يتأثر العرض لاحقاً بحذف المرجع المشترك.
 
-مرجع الكود: [حذف المهارة المشتركة](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/src/routes/vms-skills.route.ts:90).
+مرجع الكود: [حذف المهارة المشتركة](../backend/src/routes/vms-skills.route.ts#L90).
 
 ### د — سجل النقاط قابل للإنشاء والتعديل من عضو غير مخوّل
 
@@ -73,7 +73,7 @@
 
 **حدود النتيجة:** أثبت الاختبار العبث بسجل النقاط، ولم يثبت تغيير الساعات المعتمدة أو ترتيب المجتمع المبني عليها.
 
-مرجع الكود: [مسارات سجل النقاط](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/src/routes/vms-point-transactions.route.ts:32).
+مرجع الكود: [مسارات سجل النقاط](../backend/src/routes/vms-point-transactions.route.ts#L32).
 
 ### هـ — عرض ردود المساعد يحتاج تنقية محتوى قبل إظهاره
 
@@ -87,7 +87,7 @@
 
 هذا تنبيه صريح في [توثيق مكتبة التحويل](https://marked.js.org/using_advanced).
 
-مرجع الكود: [عرض محتوى المحادثة](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/frontend/src/components/chatbot/ChatMarkdown.tsx:14).
+مرجع الكود: [عرض محتوى المحادثة](../frontend/src/components/chatbot/ChatMarkdown.tsx#L14).
 
 ### و — تحديثات أمنية مطلوبة للمكتبات
 
@@ -111,7 +111,7 @@
 
 توصيات تكلفة تجزئة كلمات المرور موثّقة في [دليل أواسب](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). يلزم قياس واختيار تنفيذ مناسب للخادم، وليس رفع الرقم عشوائياً. لم أختبر قواعد حماية خارجية محتملة لدى الاستضافة.
 
-مرجع الكود: [سياسة التجزئة](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/src/utils/password.ts:1)، [مسار تسجيل الدخول](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/src/routes/auth.route.ts:363).
+مرجع الكود: [سياسة التجزئة](../backend/src/utils/password.ts#L1)، [مسار تسجيل الدخول](../backend/src/routes/auth.route.ts#L363).
 
 ### ح — تصدير الأعضاء لا يعطّل صيغ الجداول الحسابية
 
@@ -125,7 +125,7 @@
 
 **نقطة إيجابية:** رفض الخادم محاولة عضو عادي تصدير دليل الأعضاء، كما ينبغي؛ المشكلة في سلامة محتوى التصدير المسموح للإدارة.
 
-مرجع الكود: [تكوين خلايا التصدير](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/src/utils/csv.ts:1).
+مرجع الكود: [تكوين خلايا التصدير](../backend/src/utils/csv.ts#L1).
 
 ## ثانياً: التشغيل والنشر
 
@@ -143,7 +143,7 @@
 
 السلوك الافتراضي لا يكتشف الملفات المتداخلة دون إعداد مناسب، وفق [توثيق كلاودفلير للترحيلات](https://developers.cloudflare.com/d1/reference/migrations/).
 
-مرجع الكود: [إعداد ترحيلات الخادم والجدولة](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/wrangler.jsonc:13)، [سير عمل الترحيلات](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/.github/workflows/db-main.yml:4).
+مرجع الكود: [إعداد ترحيلات الخادم والجدولة](../backend/wrangler.jsonc#L13)، [سير عمل الترحيلات](../.github/workflows/db-main.yml#L4).
 
 ### الجدولة ليست مستمرة طوال اليوم
 
@@ -171,7 +171,7 @@
 
 **المقترح:** البدء بطلبات تحتاج قراراً، مع فصل أنواعها بوضوح: تطوع، إنجاز مهمة، ساعات. تبقى الحالات المقبولة والمرفوضة في سجل قابل للفتح. نحتفظ بالشبكة المطلوبة، مع ارتفاع مدمج للملخص وفتح التفاصيل والملاحظات عند الحاجة، بدلاً من تمديد كل بطاقة لإظهار معلومة قصيرة.
 
-مرجع الكود: [ارتفاع بطاقات الطلبات](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/frontend/src/styles/operations.css:252).
+مرجع الكود: [ارتفاع بطاقات الطلبات](../frontend/src/styles/operations.css#L252).
 
 ### إشعارات واضحة وتحديث القوائم عند عودة المستخدم
 
@@ -205,7 +205,7 @@
 
 **الإصلاح:** ربطها بالبيانات الفعلية مع تعريف واضح لمعنى العضو النشط والساعات، أو إخفاؤها حتى تجهز، أو وسمها كتجريبية في بيئة العرض فقط. لا ينبغي تقديم رقم توضيحي على أنه إنجاز فعلي للتجمّع.
 
-مرجع الكود: [الأرقام الثابتة](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/frontend/src/components/main-page/VolunteersStatsCard.tsx:4).
+مرجع الكود: [الأرقام الثابتة](../frontend/src/components/main-page/VolunteersStatsCard.tsx#L4).
 
 ### القراءة واللمس والهوية
 
@@ -261,21 +261,6 @@
 نجحت اختبارات الوظائف الأصلية، ثم نجحت سبعة طلبات كان يجب أن تمنعها الصلاحيات في الحالات الإضافية. وتأكد وجود خلية صيغة غير معطلة في التصدير، ورفض تصدير الدليل للعضو العادي.
 
 معرّفات الاختبار تخص مستخدمين وبيانات مصطنعة فقط. لم تُستخدم اختبارات وصول على بيانات الأعضاء الحقيقية، ولم تُرسل رسائل خارجية.
-
-[نتائج البناء](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/project-review-build.log)
-
-[نتائج فحص جودة الواجهة](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/project-review-lint.log)
-
-[تنبيهات مكتبات الواجهة](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/review-frontend-dependencies.json)
-
-[تنبيهات مكتبات الخادم](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/review-backend-dependencies.json)
-
-[نتائج اختبارات الوظائف والتحقق الإضافي](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/project-review-probes.log)
-
- [الحالات الإضافية المؤكدة](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/ops-test-1795885468854/review-probes.json)
-
-[فحص الترحيلات بإعداد مسار مماثل للنشر](D:/Joker/Programming/session/Codex/ibtikar_projects_troubleshoot/vms/backend/.wrangler/project-review-production-migrations.log)
-
 أداة كشف أنماط الواجهة لم تُصدر تنبيهات للملفات المختارة؛ لا يشمل ذلك حكماً على الأمان أو السلوك، وكانت الملاحظات اليدوية والاختبارات الإضافية ضرورية.
 
 عميل الجوال موجود بشاشات أساسية، لكنه مسار واجهة منفصل؛ لم يثبت من هذه المراجعة أنه يغطي جميع المزايا الجديدة في الموقع، ولا يشمل هذا التقرير اعتماد جاهزيته للنشر على المتاجر. الخدمات المساعدة والواجهة القديمة ومشروع الوظائف تحتاج مراجعة مستقلة إذا كانت ضمن النسخة التي ستُنشر.

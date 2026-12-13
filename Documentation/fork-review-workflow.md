@@ -31,7 +31,7 @@ upstream https://github.com/ibtikar-org-tr/vms.git
 اجلب تحديثات العميل وادمجها في فرع عملك قبل الرفع:
 
 ```powershell
-git switch codex/vms-dev-review
+git switch review/vms-dev
 git fetch upstream dev
 git merge upstream/dev
 ```
