@@ -1,0 +1,51 @@
+name: Deploy fork review to Cloudflare
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fork-review-dev
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.event.repository.fork && vars.REVIEW_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: review
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.REVIEW_CLOUDFLARE_ACCOUNT_ID }}
+      REVIEW_MEMBERS_DB_ID: ${{ vars.REVIEW_MEMBERS_DB_ID }}
+      REVIEW_VMS_DB_ID: ${{ vars.REVIEW_VMS_DB_ID }}
+      REVIEW_LOGS_DB_ID: ${{ vars.REVIEW_LOGS_DB_ID }}
+      REVIEW_IMAGES_KV_ID: ${{ vars.REVIEW_IMAGES_KV_ID }}
+      REVIEW_ORIGIN: ${{ vars.REVIEW_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix frontend
+      - run: node backend/node_modules/typescript/bin/tsc --noEmit -p backend/tsconfig.json
+      - name: Build review frontend
+        run: npm run build --prefix frontend
+        env:
+          VITE_BASE_PATH: /
+          VITE_MEMBER_MS: /ms/membership-app
+          VITE_CHATBOT_MS: /ms/chatbot
+          VITE_SITE_URL: ${{ vars.REVIEW_ORIGIN }}
+          VITE_CAREER_URL: /review-service-unavailable/career
+          VITE_KITCHEN_URL: /review-service-unavailable/kitchen
+      - run: node scripts/review-config.mjs
+      - name: Deploy existing isolated review resources
+        run: node backend/node_modules/wrangler/bin/wrangler.js deploy --minify --config backend/.wrangler/review/wrangler.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.REVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+          WRANGLER_SEND_METRICS: 'false'

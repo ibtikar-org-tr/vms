@@ -1,11 +1,12 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),backend=resolve(root,'backend');
 const dir=resolve(backend,'.wrangler',`migration-review-${Date.now()}`);mkdirSync(dir,{recursive:true});
-const config=JSON.parse(readFileSync(resolve(backend,'wrangler.offline.jsonc'),'utf8'));
+const localConfig=resolve(backend,'wrangler.offline.jsonc');
+const config=JSON.parse(readFileSync(existsSync(localConfig)?localConfig:resolve(backend,'wrangler.offline.example.jsonc'),'utf8'));
 config.main=resolve(backend,'src/index.ts');
 for(const binding of config.d1_databases){binding.remote=false;binding.migrations_dir=resolve(backend,binding.migrations_dir);if(binding.binding==='MEMBERS_DB')binding.migrations_pattern=binding.migrations_dir.replaceAll('\\','/')+'/**/*.sql';}
 const configPath=resolve(dir,'wrangler.json');writeFileSync(configPath,JSON.stringify(config,null,2));

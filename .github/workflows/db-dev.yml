@@ -10,6 +10,7 @@ on:
 
 jobs:
   backend-migrations:
+    if: github.repository == 'ibtikar-org-tr/vms'
     runs-on: ubuntu-latest
     environment: dev
     defaults:
@@ -67,6 +68,7 @@ jobs:
         run: wrangler d1 migrations apply ${{ vars.MEMBERS_DB_NAME }} --remote --config wrangler.local.jsonc && wrangler d1 migrations apply ${{ vars.VMS_DB_NAME }} --remote --config wrangler.local.jsonc
   
   telegram-ms-migrations:
+    if: github.repository == 'ibtikar-org-tr/vms'
     runs-on: ubuntu-latest
     environment: dev
     defaults:
