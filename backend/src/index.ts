@@ -1,7 +1,17 @@
 import { Hono } from 'hono'
+import { mobilePushRoute } from './routes/mobile-push.route'
+import { operationsRoute, operationsPublicRoute } from './routes/operations.route'
+import { engagementRoute } from './routes/engagement.route'
+import { attendanceRoute } from './routes/attendance.route'
+import { feedbackRoute } from './routes/feedback.route'
+import {publicFormsRoute} from './routes/public-forms.route'
+import { securityRoute } from './routes/security.route'
+import { operationsActivity } from './middleware/operations-activity.middleware'
+import { runOperationsJobs } from './services/operations.service'
 import { membershipAppCors } from './utils/cors'
 import { authMiddleware } from './middleware/auth.middleware'
 import { authRoute, securedAuthRoute } from './routes/auth.route'
+import { accountDeletionRoute } from './routes/account-deletion.route'
 import { meRoute } from './routes/me.route'
 import { profileRoute } from './routes/profile.route'
 import { partnerProfileRoute } from './routes/partner-profile.route'
@@ -69,6 +79,10 @@ app.post('/ms/membership-app/api/internal/cron', async (c) => {
 
   const stats = await handleCron(c.env)
   return c.json({ ok: true, stats })
+})
+app.post('/ms/membership-app/api/internal/operations-jobs',async c=>{
+  if(!c.env.INTERNAL_SECRET||c.req.header('X-API-Key')!==c.env.INTERNAL_SECRET)return c.json({error:'Unauthorized'},401)
+  return c.json(await runOperationsJobs(c.env))
 })
 
 app.post('/ms/membership-app/api/internal/reindex-project-notes', async (c) => {
@@ -158,20 +172,32 @@ app.get('/ms/membership-app/api/projects/:projectId/notes/ws', async (c) => {
 })
 
 const publicApi = new Hono<{ Bindings: AppBindings }>()
+publicApi.get('/health', c => c.json({ service: 'membership-app-backend', status: 'healthy' }))
 publicApi.get('/projects/:projectId/notes/ws', async (c) => {
   return handleProjectNoteWebSocket(c.req.raw, c.env, c.req.param('projectId'))
 })
 publicApi.route('/', registrationRoute)
 publicApi.route('/', signupRoute)
 publicApi.route('/', statsRoute)
+publicApi.route('/', operationsPublicRoute)
+publicApi.route('/', publicFormsRoute)
 publicApi.route('/', authRoute)
 publicApi.route('/', partnerProfileRoute)
 publicApi.route('/', vmsPublicEventsRoute)
 
 const securedApi = new Hono<AppEnv>()
 securedApi.use('*', authMiddleware)
+securedApi.route('/', mobilePushRoute)
+securedApi.use('*', async (c,next) => { c.header('Cache-Control','no-store'); await next() })
 securedApi.route('/', securedAuthRoute)
+securedApi.route('/', accountDeletionRoute)
 securedApi.route('/', meRoute)
+securedApi.use('*', operationsActivity)
+securedApi.route('/', operationsRoute)
+securedApi.route('/', engagementRoute)
+securedApi.route('/', attendanceRoute)
+securedApi.route('/', feedbackRoute)
+securedApi.route('/', securityRoute)
 // Register before /profile/:membershipNumber so "picture" is not treated as an id.
 securedApi.put('/profile/picture', uploadProfilePicture)
 securedApi.route('/', profileRoute)

@@ -459,3 +459,103 @@ CREATE INDEX IF NOT EXISTS idx_event_announcement_failures_announcement
 
 CREATE INDEX IF NOT EXISTS idx_event_announcement_failures_retry
     ON event_announcement_failures(announcement_id, channel, attempted_at);
+
+-- Mobile device registration and durable push outbox. Provider secrets live in
+-- server bindings only; the local configuration leaves outbound push disabled.
+CREATE TABLE IF NOT EXISTS mobile_push_devices (
+    device_id TEXT PRIMARY KEY,
+    membership_number TEXT NOT NULL,
+    platform TEXT NOT NULL CHECK(platform IN ('android','ios')),
+    token TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(platform,token)
+);
+CREATE INDEX IF NOT EXISTS idx_mobile_push_member ON mobile_push_devices(membership_number,enabled);
+CREATE TABLE IF NOT EXISTS mobile_push_deliveries (
+    id TEXT PRIMARY KEY,
+    notification_id TEXT NOT NULL REFERENCES ops_notifications(id) ON DELETE CASCADE,
+    device_id TEXT NOT NULL REFERENCES mobile_push_devices(device_id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','sending','sent','failed')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(notification_id,device_id)
+);
+CREATE INDEX IF NOT EXISTS idx_mobile_push_outbox ON mobile_push_deliveries(status,updated_at);
+
+-- Private application notes for project administrators.
+CREATE TABLE IF NOT EXISTS application_admin_notes (
+  id TEXT PRIMARY KEY,
+  application_id TEXT REFERENCES position_applications(id) ON DELETE SET NULL,
+  membership_number TEXT NOT NULL,
+  author TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  project_name TEXT NOT NULL,
+  note TEXT NOT NULL CHECK(length(trim(note)) BETWEEN 1 AND 1000),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_application_admin_notes_member
+  ON application_admin_notes(membership_number, created_at DESC);
+
+-- Local account deletion and anonymous historical totals.
+CREATE TABLE IF NOT EXISTS retired_accounts (
+ membership_number TEXT PRIMARY KEY,
+ completed_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS anonymous_volunteer_hours (
+ id TEXT PRIMARY KEY,
+ contributor_key TEXT NOT NULL,
+ project_id TEXT NOT NULL,
+ source TEXT NOT NULL CHECK(source IN ('shift','task')),
+ minutes INTEGER NOT NULL CHECK(minutes>=0),
+ credited_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS anonymous_hours_project_date ON anonymous_volunteer_hours(project_id,credited_at);
+CREATE TRIGGER IF NOT EXISTS require_ownership_transfer BEFORE INSERT ON retired_accounts
+WHEN EXISTS(SELECT 1 FROM projects WHERE owner=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'account_still_owns_projects'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_projects_insert BEFORE INSERT ON projects
+WHEN NEW.owner IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.owner)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_projects_update BEFORE UPDATE OF owner ON projects
+WHEN NEW.owner IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.owner)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_project_members_insert BEFORE INSERT ON project_members
+WHEN NEW.membership_number IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_project_members_update BEFORE UPDATE OF membership_number ON project_members
+WHEN NEW.membership_number IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_tasks_insert BEFORE INSERT ON tasks
+WHEN NEW.assigned_to IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.assigned_to)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_tasks_update BEFORE UPDATE OF assigned_to ON tasks
+WHEN NEW.assigned_to IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.assigned_to)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_position_applications_insert BEFORE INSERT ON position_applications
+WHEN NEW.membership_number IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_position_applications_update BEFORE UPDATE OF membership_number ON position_applications
+WHEN NEW.membership_number IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_event_registrations_insert BEFORE INSERT ON event_registrations
+WHEN NEW.membership_number IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_event_registrations_update BEFORE UPDATE OF membership_number ON event_registrations
+WHEN NEW.membership_number IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_event_admins_insert BEFORE INSERT ON event_admins
+WHEN NEW.membership_number IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_event_admins_update BEFORE UPDATE OF membership_number ON event_admins
+WHEN NEW.membership_number IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_club_members_insert BEFORE INSERT ON club_members
+WHEN NEW.membership_number IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_retired_club_members_update BEFORE UPDATE OF membership_number ON club_members
+WHEN NEW.membership_number IS NOT NULL AND EXISTS(SELECT 1 FROM retired_accounts WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'account_deleted'); END;

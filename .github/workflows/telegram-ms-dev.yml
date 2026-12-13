@@ -11,6 +11,7 @@ on:
 
 jobs:
   deploy:
+    if: github.repository == 'ibtikar-org-tr/vms'
     runs-on: ubuntu-latest
     environment: dev
     defaults:

@@ -10,7 +10,8 @@
       "database_name": "membership-app-database",
       "database_id": "00000000-0000-0000-0000-000000000000",
       "remote": true,
-      "migrations_dir": "../database/members"
+      "migrations_dir": "../database/members",
+      "migrations_pattern": "../database/members/**/*.sql"
     },
     {
       "binding": "VMS_DB",
@@ -28,7 +29,7 @@
     }
   ],
   "triggers": {
-    "crons": ["*/15 4-18 * * *"]
+    "crons": ["*/15 * * * *"]
   },
   "r2_buckets": [
     {

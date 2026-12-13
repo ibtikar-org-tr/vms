@@ -1,3 +1,4 @@
+import { allowLoginAttempt, clearAccountAttempts } from '../services/login-protection.service'
 import { zValidator } from '@hono/zod-validator'
 import { type Context, Hono } from 'hono'
 import { memberHasTelegramId } from '../repositories/user-info.repository'
@@ -33,7 +34,8 @@ import {
   getSafeExternalRedirectUri,
 } from '../utils/external-auth-redirect'
 import { createAccessToken, getJwks } from '../utils/jwt'
-import { hashPassword, verifyPassword } from '../utils/password'
+import { hashPassword, passwordNeedsRehash, verifyPassword } from '../utils/password'
+import { verifyMfa } from '../services/mfa.service'
 
 export const authRoute = new Hono<{ Bindings: AppBindings }>()
 
@@ -363,15 +365,24 @@ authRoute.post('/login', zValidator('json', loginSchema), async (c) => {
   try {
     const payload = c.req.valid('json')
     const identifier = payload.identifier.trim()
+    const ip = c.req.header('CF-Connecting-IP') || 'local'
+    const ipAttempt = await allowLoginAttempt(c.env.VMS_LOGS_DB, 'ip', ip)
+    if (!ipAttempt.allowed) {
+      c.header('Retry-After', '600')
+      return c.json({ error: 'تكررت محاولات الدخول. يرجى المحاولة بعد عشر دقائق.' }, 429)
+    }
     const isEmailIdentifier = identifier.includes('@')
 
     const user = isEmailIdentifier
       ? await getUserByEmail(c.env.MEMBERS_DB, identifier)
       : await getUserByMembershipNumber(c.env.MEMBERS_DB, identifier)
 
-    if (!user) {
-      return c.json({ error: 'Invalid email or password.' }, 401)
+    const accountAttempt = await allowLoginAttempt(c.env.VMS_LOGS_DB, 'account', user?.membership_number || identifier)
+    if (!accountAttempt.allowed) {
+      c.header('Retry-After', '600')
+      return c.json({ error: 'تكررت محاولات الدخول. يرجى المحاولة بعد عشر دقائق.' }, 429)
     }
+    if (!user) return c.json({ error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' }, 401)
 
     const passwordOk = await verifyPassword(payload.password, user.password_hash)
     if (!passwordOk) {
@@ -379,6 +390,10 @@ authRoute.post('/login', zValidator('json', loginSchema), async (c) => {
     }
 
     const hasTelegram = await memberHasTelegramId(c.env.MEMBERS_DB, user.membership_number)
+    const mfa = await c.env.VMS_DB.prepare('SELECT enabled FROM ops_mfa WHERE membership_number=?').bind(user.membership_number).first<{enabled:number}>()
+    if (mfa?.enabled && (!payload.otp || !await verifyMfa(c.env, user.membership_number, payload.otp))) {
+      return c.json({ error: 'أدخل رمز المصادقة الثنائية أو رمز استرداد صالحاً۔ بعد محاولات متكررة انتظر خمس دقائق۔', code: 'MFA_REQUIRED' }, 401)
+    }
     if (!hasTelegram) {
       return c.json(
         {
@@ -395,8 +410,11 @@ authRoute.post('/login', zValidator('json', loginSchema), async (c) => {
       role: user.role,
     }
 
-    const accessToken = await createAccessToken(c.env, authUser)
+    await clearAccountAttempts(c.env.VMS_LOGS_DB, accountAttempt.bucket)
+    if (passwordNeedsRehash(user.password_hash))
+      await updateUserPasswordHash(c.env.MEMBERS_DB, user.membership_number, await hashPassword(payload.password))
     const refresh = await createRefreshToken(c.env.VMS_LOGS_DB, authUser.membershipNumber)
+    const accessToken = await createAccessToken(c.env, authUser, refresh.id)
     setRefreshTokenCookie(c, refresh.token, refresh.expiresAt)
 
     const response: {
@@ -449,8 +467,8 @@ authRoute.post('/refresh', async (c) => {
       role: user.role,
     }
 
-    const accessToken = await createAccessToken(c.env, authUser)
     const nextRefresh = await createRefreshToken(c.env.VMS_LOGS_DB, authUser.membershipNumber)
+    const accessToken = await createAccessToken(c.env, authUser, nextRefresh.id)
     setRefreshTokenCookie(c, nextRefresh.token, nextRefresh.expiresAt)
 
     const response: {

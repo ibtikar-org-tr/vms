@@ -194,7 +194,7 @@ async function sendTelegramBatch(
       channel: 'telegram',
       membershipNumber,
       email: person?.email || null,
-      displayName: person?.displayName || membershipNumber,
+      displayName: person?.displayName || 'الاسم غير متاح',
       error: describeTelegramFailure(item.error),
     })
   }

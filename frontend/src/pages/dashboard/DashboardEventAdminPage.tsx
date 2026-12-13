@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { formatDateTime } from '../../utils/date-format'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { CheckCircle, ClipboardList, Clock, Download, Search, Star, Trash2, Users } from 'lucide-react'
 import { EventAnnouncementPanel } from '../../components/events/EventAnnouncementPanel'
@@ -518,7 +519,7 @@ export function DashboardEventAdminPage() {
                           {submission.applicantEmail.trim() || 'بدون بريد'} • {submission.applicantPhone.trim() || 'بدون هاتف'}
                         </p>
                       </div>
-                      <span className="text-xs text-slate-500">{submission.createdAt}</span>
+                      <bdi className="text-xs text-slate-500">{formatDateTime(submission.createdAt)}</bdi>
                     </button>
                     {expanded ? (
                       <dl className="space-y-2 border-t border-slate-200 px-4 py-3 text-sm">

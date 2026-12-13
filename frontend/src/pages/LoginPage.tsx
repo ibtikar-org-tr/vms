@@ -106,6 +106,13 @@ export function LoginPage() {
           {externalHandoffError}
         </div>
       ) : null}
+      {['done', 'pending'].includes(searchParams.get('accountDeletion') || '') && (
+        <p role="status" className="bg-emerald-50 px-4 py-3 text-center text-sm text-emerald-900" dir="rtl">
+          {searchParams.get('accountDeletion') === 'done'
+            ? 'تم حذف حسابك وبياناتك. حُفظت ساعات التطوع المعتمدة في الإحصائيات دون هويتك.'
+            : 'بدأ حذف الحساب وأُوقف الوصول إليه. سيستكمل النظام تنظيف البيانات تلقائيًا.'}
+        </p>
+      )}
       <LoginPanel
         onSuccess={() => {
           if (externalRedirectUri) {

@@ -169,6 +169,7 @@ function stripHtmlToText(html: string) {
 function sanitizeFilenamePart(value: string) {
   const cleaned = value
     .trim()
+    // eslint-disable-next-line no-control-regex -- Exported filenames must not contain control characters.
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
     .replace(/\s+/g, ' ')
     .slice(0, 80)

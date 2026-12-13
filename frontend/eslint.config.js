@@ -15,6 +15,11 @@ export default defineConfig([
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
+    rules: {
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      // These modules deliberately share stable pure helpers with their components.
+      'react-refresh/only-export-components': ['error', { allowConstantExport: true, allowExportNames: ['useResource','useMutation','date','readPositionDates','positionDatesValue','noteMemberInitials','noteMemberDisplayName','createDefaultField','getFieldTypeLabel','normalizeEventFormFields','serializeEventFormFields','noteAiSelectionStorageKey','positionDatesLabel','createPendingDecisions','resolveOnlineNoteUsers','createDraftFormField','eventFieldsToDraft','startupApplicationPreset'] }],
+    },
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,

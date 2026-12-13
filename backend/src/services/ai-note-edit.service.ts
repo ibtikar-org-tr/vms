@@ -55,7 +55,7 @@ The user will give a command to modify an existing project note.
 Rules:
 - Return JSON only with keys "content" (required) and "summary" (optional short description of the change).
 - "content" must be the FULL revised note in ${formatLabel} format — never a partial snippet unless the user asked to replace everything with a short text.
-- Preserve the user's language unless they ask to translate.
+- Preserve the user's language unless they ask to translate. Write any new Arabic text and summaries in clear Modern Standard Arabic (الفصحى), not dialect. Preserve direct quotations.
 - Keep existing structure and meaning unless the command asks to change them.
 - For HTML notes: use simple semantic tags (p, h1-h3, ul, ol, li, blockquote, strong, em, a, code, pre, hr). Do not include <html>, <head>, or <body>.
 - For Markdown notes: use standard GFM (headings, lists, bold, italic, strike, links, fenced code, blockquotes, horizontal rules).

@@ -1,3 +1,4 @@
+import { useNow } from '../../../hooks/useNow'
 import { useMemo, useState } from 'react'
 import type { VmsEvent } from '../../../types/vms'
 import { EventCard } from './EventCard'
@@ -36,7 +37,7 @@ export function EventsCatalog({
   const [countryFilter, setCountryFilter] = useState('all')
   const [regionFilter, setRegionFilter] = useState('all')
 
-  const now = new Date()
+  const now = useNow()
   const normalizedQuery = normalizeToAsciiLower(query.trim())
 
   const countryOptions = useMemo(() => {
@@ -69,7 +70,7 @@ export function EventsCatalog({
     const ended: VmsEvent[] = []
 
     for (const eventItem of filteredEvents) {
-      const group = getEventGroup(eventItem, now)
+      const group = getEventGroup(eventItem, new Date(now))
       if (group === 'started' || group === 'ongoing') {
         upcomingAndOngoing.push(eventItem)
       }
@@ -80,8 +81,8 @@ export function EventsCatalog({
   }, [filteredEvents, now])
 
   return (
-    <div className="mt-6 space-y-6">
-      <div className="rounded-2xl border border-slate-200 bg-linear-to-b from-white to-slate-50 p-4 shadow-xs">
+    <div className="mt-4 space-y-5">
+      <div className="catalog-filter">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-slate-800">تصفية حسب الموقع</p>
           <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600">
@@ -138,7 +139,7 @@ export function EventsCatalog({
                 لا توجد فعاليات قادمة أو قائمة.
               </p>
             ) : (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="catalog-grid">
                 {groups.upcomingAndOngoing.map((eventItem) => (
                   <EventCard key={eventItem.id} eventItem={eventItem} />
                 ))}
@@ -158,7 +159,7 @@ export function EventsCatalog({
                 لا توجد فعاليات منتهية.
               </p>
             ) : (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="catalog-grid">
                 {groups.ended.map((eventItem) => (
                   <EventCard key={eventItem.id} eventItem={eventItem} />
                 ))}

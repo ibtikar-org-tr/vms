@@ -1,14 +1,22 @@
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useEffect, useState, type CSSProperties } from 'react'
-import { LoginPanel } from '../components/auth/LoginPanel'
-import { PublicEventShell } from '../components/events/PublicEventShell'
-import { Seo } from '../components/Seo'
-import type { AuthUser } from '../types/auth'
-import { clearStoredAuth, getStoredUser } from '../utils/auth'
-import { isPublicEventDetailPath } from '../utils/public-event-routes'
-import { fetchMemberDisplayTitle, logout } from '../api/vms'
-import { HomePage } from './HomePage'
-import { paths } from '../routes/paths'
+import {
+  Navigate,
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { LoginPanel } from "../components/auth/LoginPanel";
+import { PublicEventShell } from "../components/events/PublicEventShell";
+import { Seo } from "../components/Seo";
+import type { AuthUser } from "../types/auth";
+import { clearStoredAuth, getStoredUser } from "../utils/auth";
+import { isPublicEventDetailPath } from "../utils/public-event-routes";
+import { fetchProfile, logout } from "../api/vms";
+import { HomePage } from "./HomePage";
+import { paths } from "../routes/paths";
+import { SiteFooter } from "../components/SiteFooter";
 import {
   LayoutDashboard,
   HeartHandshake,
@@ -24,96 +32,186 @@ import {
   ChevronLeft,
   Menu,
   X,
-  Megaphone,
   Puzzle,
-} from 'lucide-react'
+  Settings,
+  MessageSquareText,
+} from "lucide-react";
 
 interface SidebarItem {
-  to: string
-  label: string
-  helper: string
-  icon: React.ComponentType<{ className?: string }>
-  end?: boolean
+  to: string;
+  label: string;
+  helper: string;
+  icon: React.ComponentType<{ className?: string }>;
+  end?: boolean;
 }
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
-  { to: paths.home, label: 'الرئيسية', helper: 'الإحصائيات والأخبار', icon: LayoutDashboard, end: true },
-  { to: paths.agenda, label: 'جدولي', helper: 'مهامك وفعالياتك', icon: CalendarCheck },
-  { to: paths.community, label: 'المجتمع', helper: 'قنوات ومجموعات الأعضاء', icon: Users },
-  { to: paths.projects, label: 'المشاريع', helper: 'متابعة المبادرات النشطة', icon: FolderKanban },
-  { to: paths.events, label: 'الفعاليات', helper: 'اللقاءات والورش القادمة', icon: CalendarDays },
-  { to: paths.clubs, label: 'الأندية', helper: 'استكشاف أندية المشاريع', icon: Shapes },
-  { to: paths.volunteering, label: 'التطوع', helper: 'الفرص التطوعية المفتوحة', icon: HeartHandshake },
-  { to: paths.integrations, label: 'التكاملات', helper: 'التطبيقات المرتبطة بالمنصة', icon: Puzzle },
-  { to: paths.profile, label: 'الملف الشخصي', helper: 'بياناتك الشخصية', icon: UserCircle },
-]
+  {
+    to: paths.home,
+    label: "الرئيسية",
+    helper: "الإحصائيات والأخبار",
+    icon: LayoutDashboard,
+    end: true,
+  },
+  {
+    to: paths.agenda,
+    label: "جدولي",
+    helper: "مهامك وفعالياتك",
+    icon: CalendarCheck,
+  },
+  {
+    to: "/operations/requests",
+    label: "مساحة العمل",
+    helper: "الطلبات والنماذج والحضور",
+    icon: FolderKanban,
+  },
+  {
+    to: paths.community,
+    label: "المجتمع",
+    helper: "الأعضاء وساعات التطوّع والأوسمة",
+    icon: Users,
+  },
+  {
+    to: paths.projects,
+    label: "المشاريع",
+    helper: "متابعة المبادرات النشطة",
+    icon: FolderKanban,
+  },
+  {
+    to: paths.events,
+    label: "الفعاليات",
+    helper: "اللقاءات والورش القادمة",
+    icon: CalendarDays,
+  },
+  {
+    to: paths.clubs,
+    label: "الأندية",
+    helper: "استكشاف أندية المشاريع",
+    icon: Shapes,
+  },
+  {
+    to: paths.volunteering,
+    label: "التطوع",
+    helper: "الفرص التطوعية المفتوحة",
+    icon: HeartHandshake,
+  },
+  {
+    to: paths.integrations,
+    label: "التكاملات",
+    helper: "التطبيقات المرتبطة بالمنصة",
+    icon: Puzzle,
+  },
+  {
+    to: "/operations/feedback",
+    label: "الشكاوى",
+    helper: "اقتراح أو إبلاغ عن مشكلة",
+    icon: MessageSquareText,
+  },
+  {
+    to: paths.settings,
+    label: "الإعدادات",
+    helper: "تفضيلات الحساب والأمان",
+    icon: Settings,
+  },
+  {
+    to: paths.profile,
+    label: "الملف الشخصي",
+    helper: "بياناتك الشخصية",
+    icon: UserCircle,
+  },
+];
 
 export function DashboardPage() {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const [user, setUser] = useState<AuthUser | null>(() => getStoredUser())
-  const [memberTitle, setMemberTitle] = useState(() =>
-    user?.role?.trim().toLowerCase() === 'admin' ? 'مدير المنصة' : 'عضو',
-  )
-  const [isAssemblyLeadership, setIsAssemblyLeadership] = useState(
-    () => user?.role?.trim().toLowerCase() === 'admin',
-  )
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
-  const isGuestPublicEventView = !user && isPublicEventDetailPath(location.pathname)
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [user, setUser] = useState<AuthUser | null>(() => getStoredUser());
+  const [identity, setIdentity] = useState({ membershipNumber: "", name: "" });
+  const memberName = identity.membershipNumber === user?.membershipNumber ? identity.name : "";
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const mobileMenuButton = useRef<HTMLButtonElement>(null);
+  const mobileCloseButton = useRef<HTMLButtonElement>(null);
+  const isGuestPublicEventView =
+    !user &&
+    (isPublicEventDetailPath(location.pathname) ||
+      /^\/operations\/certificate\/[^/]+$/.test(location.pathname));
 
   useEffect(() => {
-    setUser(getStoredUser())
-  }, [location.pathname])
+    const refreshUser = () => setUser(getStoredUser());
+    window.addEventListener('storage', refreshUser);
+    window.addEventListener('member-auth-updated', refreshUser);
+    return () => { window.removeEventListener('storage', refreshUser); window.removeEventListener('member-auth-updated', refreshUser); };
+  }, []);
 
   useEffect(() => {
-    if (!user?.membershipNumber) {
-      return
+    const membershipNumber = user?.membershipNumber;
+    if (!membershipNumber) {
+      return;
     }
 
-    let cancelled = false
-    void fetchMemberDisplayTitle()
-      .then((payload) => {
-        const title = payload.title?.trim()
-        if (!cancelled && title) {
-          setMemberTitle(title)
-        }
-        if (!cancelled) {
-          setIsAssemblyLeadership(payload.isAssemblyLeadership === true)
-        }
-      })
-      .catch(() => {})
-
+    let cancelled = false;
+    const loadName = () => {
+      void fetchProfile(membershipNumber)
+        .then(({ profile }) => {
+          if (!cancelled)
+            setIdentity({ membershipNumber, name: profile.arName?.trim() || profile.enName?.trim() || "" });
+        })
+        .catch(() => {});
+    };
+    loadName();
+    window.addEventListener("member-profile-updated", loadName);
     return () => {
-      cancelled = true
-    }
-  }, [user?.membershipNumber])
+      cancelled = true;
+      window.removeEventListener("member-profile-updated", loadName);
+    };
+  }, [user?.membershipNumber, location.pathname]);
 
   useEffect(() => {
     if (!isMobileSidebarOpen) {
-      return
+      return;
     }
 
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    if (desktop.matches) return;
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setIsMobileSidebarOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    const menuTrigger = mobileMenuButton.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    mobileCloseButton.current?.focus();
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsMobileSidebarOpen(false);
+    };
+    document.addEventListener("keydown", handleEscape);
 
     return () => {
-      document.body.style.overflow = previousOverflow
-    }
-  }, [isMobileSidebarOpen])
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleEscape);
+      desktop.removeEventListener("change", closeOnDesktop);
+      if (!desktop.matches) menuTrigger?.focus();
+    };
+  }, [isMobileSidebarOpen]);
 
   if (isGuestPublicEventView) {
     return (
       <PublicEventShell>
         <Outlet />
       </PublicEventShell>
-    )
+    );
   }
 
   if (!user) {
-    const isMarketingHome = location.pathname === '/' || location.pathname === ''
+    const sharedForm = location.pathname.match(
+      /^\/operations\/forms\/([^/]+)\/?$/,
+    );
+    if (sharedForm && sharedForm[1] !== "new")
+      return <Navigate to={`/forms/${sharedForm[1]}`} replace />;
+    const isMarketingHome =
+      location.pathname === "/" || location.pathname === "";
     if (isMarketingHome) {
-      return <HomePage />
+      return <HomePage />;
     }
 
     return (
@@ -125,33 +223,28 @@ export function DashboardPage() {
         />
         <LoginPanel onSuccess={() => setUser(getStoredUser())} />
       </>
-    )
+    );
   }
 
-  const sidebarItems: SidebarItem[] = isAssemblyLeadership
-    ? [
-        ...SIDEBAR_ITEMS.slice(0, 3),
-        {
-          to: paths.assembly,
-          label: 'إدارة التجمّع',
-          helper: 'الأعضاء والرسائل الجماعية',
-          icon: Megaphone,
-        },
-        ...SIDEBAR_ITEMS.slice(3),
-      ]
-    : SIDEBAR_ITEMS
+  const sidebarItems: SidebarItem[] = SIDEBAR_ITEMS;
+
+  const currentSection = sidebarItems.find(({ to }) =>
+    to === "/"
+      ? location.pathname === "/"
+      : location.pathname === to || location.pathname.startsWith(to + "/"),
+  );
 
   const handleMobileNavigation = () => {
-    setIsMobileSidebarOpen(false)
-  }
+    setIsMobileSidebarOpen(false);
+  };
 
   const handleLogout = () => {
-    clearStoredAuth()
-    setUser(null)
-    handleMobileNavigation()
-    navigate(paths.home, { replace: true })
-    void logout().catch(() => {})
-  }
+    clearStoredAuth();
+    setUser(null);
+    handleMobileNavigation();
+    navigate(paths.home, { replace: true });
+    void logout().catch(() => {});
+  };
 
   return (
     <>
@@ -161,164 +254,184 @@ export function DashboardPage() {
         noIndex
       />
       <main
-        className="min-h-screen w-full bg-slate-50 text-slate-800 lg:h-screen lg:overflow-hidden"
+        className="member-workspace"
         dir="rtl"
-        style={{ '--dashboard-sidebar-width': isSidebarCollapsed ? '5rem' : '20rem' } as CSSProperties}
+        style={
+          {
+            "--dashboard-sidebar-width": isSidebarCollapsed
+              ? "4.9rem"
+              : "16.25rem",
+          } as CSSProperties
+        }
       >
-        <div className="flex min-h-screen w-full flex-col lg:h-screen lg:flex-row">
-          <div className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <img src="/square_logo.svg" alt="Logo" className="h-10 w-10 rounded-xl" />
-                <div className="min-w-0">
-                  <h1 className="truncate text-sm font-bold text-slate-900">منصّة تجمّع إبتكار</h1>
-                  <p className="truncate text-xs text-slate-500">لوحة التحكم</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsMobileSidebarOpen(true)}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50"
-                aria-label="فتح القائمة"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-            </div>
+        <header className="workspace-mobile-header" inert={isMobileSidebarOpen}>
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo-ivory.svg"
+              alt=""
+              className="size-9 rounded-lg bg-[#103c34]"
+            />
+            <span className="font-bold">منصّة تجمّع إبتكار</span>
           </div>
+          <button
+            ref={mobileMenuButton}
+            type="button"
+            className="workspace-icon-button"
+            onClick={() => setIsMobileSidebarOpen(true)}
+            aria-label="فتح القائمة"
+            aria-expanded={isMobileSidebarOpen}
+            aria-controls="workspace-sidebar"
+          >
+            <Menu size={21} />
+          </button>
+        </header>
 
-          {isMobileSidebarOpen ? (
+        {isMobileSidebarOpen && (
+          <div
+            aria-hidden="true"
+            className="workspace-overlay"
+            onClick={() => setIsMobileSidebarOpen(false)}
+          />
+        )}
+
+        <aside
+          id="workspace-sidebar"
+          className="workspace-sidebar"
+          data-open={isMobileSidebarOpen}
+          data-collapsed={isSidebarCollapsed}
+        >
+          <div className="workspace-brand">
+            <img
+              src="/logo-ivory.svg"
+              alt=""
+              className="size-10 shrink-0 rounded-xl"
+            />
+            <div className="workspace-nav-label min-w-0">
+              <p className="font-bold text-white">تجمّع إبتكار</p>
+              <p className="mt-1 text-xs text-[#a8c3b9]">
+                نظام إدارة المتطوّعين
+              </p>
+            </div>
             <button
               type="button"
-              aria-label="إغلاق القائمة"
-              className="fixed inset-0 z-40 cursor-default bg-slate-900/40 lg:hidden"
+              className="workspace-icon-button workspace-desktop-toggle"
+              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+              aria-label={isSidebarCollapsed ? "توسيع القائمة" : "طي القائمة"}
+              aria-expanded={!isSidebarCollapsed}
+            >
+              {isSidebarCollapsed ? (
+                <ChevronLeft size={17} />
+              ) : (
+                <ChevronRight size={17} />
+              )}
+            </button>
+            <button
+              ref={mobileCloseButton}
+              type="button"
+              className="workspace-icon-button workspace-mobile-close"
               onClick={() => setIsMobileSidebarOpen(false)}
-            />
-          ) : null}
+              aria-label="إغلاق القائمة"
+            >
+              <X size={20} />
+            </button>
+          </div>
 
-          <aside
-            className={`fixed inset-y-0 right-0 z-50 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-l border-slate-200 bg-white p-4 shadow-2xl transition-transform duration-300 lg:static lg:z-40 lg:flex-none lg:border-b-0 lg:shadow-none ${
-              isMobileSidebarOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'
-            } ${isSidebarCollapsed ? 'lg:w-20' : 'lg:w-80'}`}
-          >
-            <div className="mb-6 flex items-center justify-between border-b border-slate-200 pb-5">
-              {!isSidebarCollapsed ? (
-                <div className="flex items-center gap-3">
-                  <img src="/square_logo.svg" alt="Logo" className="h-11 w-11 rounded-xl" />
-                  <div>
-                    <h1 className="text-base font-bold text-slate-900">منصّة تجمّع إبتكار</h1>
-                    <p className="text-xs text-slate-500">نظام إدارة المتطوّعين</p>
-                  </div>
-                </div>
-              ) : null}
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-                  className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 lg:flex"
-                  aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          <nav aria-label="التنقّل الرئيسي" className="workspace-nav">
+            {sidebarItems.map(({ to, label, helper, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                onClick={handleMobileNavigation}
+                className="workspace-nav-link"
+                data-workspace-active={
+                  to === "/operations/requests" &&
+                  location.pathname.startsWith("/operations/")
+                }
+                title={isSidebarCollapsed ? label : undefined}
+                aria-label={label}
+              >
+                <Icon className="size-[18px] shrink-0" />
+                <span className="workspace-nav-label font-semibold">
+                  {label}
+                </span>
+                <span className="sr-only">{helper}</span>
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="workspace-account">
+            <Link
+              to={paths.profile}
+              onClick={handleMobileNavigation}
+              className="workspace-account-profile"
+              aria-label="الملف الشخصي"
+            >
+              <span className="workspace-avatar">
+                <UserCircle size={21} />
+              </span>
+              <div className="workspace-nav-label min-w-0">
+                <p
+                  className="truncate text-sm font-bold text-white"
+                  title={memberName || undefined}
                 >
-                  {isSidebarCollapsed ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsMobileSidebarOpen(false)}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 lg:hidden"
-                  aria-label="إغلاق القائمة"
-                >
-                  <X className="h-5 w-5" />
-                </button>
+                  {memberName || "حساب العضو"}
+                </p>
+                <p className="truncate text-xs text-[#b1cac0]" dir="ltr">
+                  {user.email}
+                </p>
+                <p className="mt-1 text-xs text-[#b1cac0]">
+                  رقم العضوية <bdi>{user.membershipNumber}</bdi>
+                </p>
               </div>
-            </div>
-
-            <nav className="space-y-1">
-              {sidebarItems.map((item) => {
-                const IconComponent = item.icon
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    onClick={handleMobileNavigation}
-                    className={({ isActive }) =>
-                      `group relative flex items-center gap-3 rounded-xl border px-4 py-3 text-right transition-all duration-200 ${
-                        isSidebarCollapsed ? 'justify-center px-2' : ''
-                      } ${
-                        isActive
-                          ? 'border-blue-200 bg-linear-to-r from-blue-50 to-indigo-50 text-blue-700 shadow-sm'
-                          : 'border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900'
-                      }`
-                    }
-                    title={isSidebarCollapsed ? item.label : undefined}
-                  >
-                    <IconComponent className="h-5 w-5 shrink-0 transition-colors" />
-                    {!isSidebarCollapsed && (
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold">{item.label}</p>
-                        <p className="mt-0.5 text-xs opacity-70">{item.helper}</p>
-                      </div>
-                    )}
-                  </NavLink>
-                )
-              })}
-            </nav>
-
+            </Link>
             <Link
               to={paths.welcome}
               onClick={handleMobileNavigation}
-              className={`group relative mt-6 flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:border-slate-400 hover:bg-slate-50 hover:shadow-md ${
-                isSidebarCollapsed ? 'px-2' : ''
-              }`}
-              title={isSidebarCollapsed ? 'العودة إلى الرئيسية' : undefined}
+              className="workspace-nav-link"
+              title="العودة إلى الصفحة الرئيسية"
+              aria-label="العودة إلى الصفحة الرئيسية"
             >
-              <Home className="h-4 w-4 shrink-0" />
-              {!isSidebarCollapsed && <span>العودة إلى الرئيسية</span>}
+              <Home className="size-4 shrink-0" />
+              <span className="workspace-nav-label">العودة إلى الرئيسية</span>
             </Link>
+            <button
+              type="button"
+              className="workspace-nav-link w-full"
+              onClick={handleLogout}
+              title="تسجيل الخروج"
+              aria-label="تسجيل الخروج"
+            >
+              <LogOut className="size-4 shrink-0" />
+              <span className="workspace-nav-label">تسجيل الخروج</span>
+            </button>
+          </div>
+        </aside>
 
-            <div className="mt-6 space-y-4 border-t border-slate-200 pt-5 lg:mt-auto">
-              <div
-                className={`rounded-xl border border-slate-200 bg-linear-to-br from-slate-50 to-white p-4 shadow-sm ${
-                  isSidebarCollapsed ? 'p-2' : ''
-                }`}
-              >
-                <div className={`flex items-center ${isSidebarCollapsed ? 'justify-center' : 'gap-3'}`}>
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-blue-500 to-indigo-500 text-white shadow-sm">
-                    <UserCircle className="h-5 w-5" />
-                  </div>
-                  {!isSidebarCollapsed && (
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-900">{memberTitle}</p>
-                      <p className="truncate text-xs text-slate-600">{user.email}</p>
-                      <p className="mt-1 text-[11px] font-medium text-slate-500">رقم العضوية: {user.membershipNumber}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <Link
-                to={paths.home}
-                onClick={(event) => {
-                  event.preventDefault()
-                  handleLogout()
-                }}
-                className={`relative flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-600 shadow-sm transition-all duration-200 hover:border-red-300 hover:bg-red-50 hover:shadow-md ${
-                  isSidebarCollapsed ? 'px-2' : ''
-                }`}
-                title={isSidebarCollapsed ? 'تسجيل الخروج' : undefined}
-              >
-                <LogOut className="h-4 w-4 shrink-0" />
-                {!isSidebarCollapsed && <span>تسجيل الخروج</span>}
-              </Link>
-            </div>
-          </aside>
-
-          <section
-            className="relative z-0 w-full flex-1 p-3 pb-6 sm:p-4 md:p-6 lg:h-screen lg:overflow-y-auto lg:px-6 lg:py-3 transition-all duration-300"
-          >
-            <div className="h-full min-h-0 w-full">
-              <Outlet />
-            </div>
+        <div
+          className="workspace-content"
+          data-has-footer={
+            location.pathname.replace(/\/+$/, "") === paths.settings
+          }
+          inert={isMobileSidebarOpen}
+        >
+          <div className="workspace-topbar">
+            <span>لوحة التحكم</span>
+            {currentSection && (
+              <>
+                <ChevronLeft size={14} aria-hidden="true" />
+                <strong>{currentSection.label}</strong>
+              </>
+            )}
+          </div>
+          <section className="workspace-page">
+            <Outlet />
           </section>
+          {location.pathname.replace(/\/+$/, "") === paths.settings && (
+            <SiteFooter member />
+          )}
         </div>
       </main>
     </>
-  )
+  );
 }

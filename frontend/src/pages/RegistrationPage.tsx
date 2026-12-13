@@ -106,14 +106,15 @@ export function RegistrationPage() {
     [registrationDescription, registrationTitle],
   )
 
+  const [previousSignupToken, setPreviousSignupToken] = useState(signupToken)
+  if (previousSignupToken !== signupToken) { setPreviousSignupToken(signupToken); setIsIntentLoading(true); setIntentError(null) }
+
   useEffect(() => {
     if (!signupToken) {
       return
     }
 
     let cancelled = false
-    setIsIntentLoading(true)
-    setIntentError(null)
 
     fetchPublicJson<SignupIntent>(`/signup/intent?token=${encodeURIComponent(signupToken)}`)
       .then((nextIntent) => {

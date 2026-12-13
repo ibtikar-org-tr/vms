@@ -12,4 +12,5 @@ export interface AccessTokenPayload {
   type: 'access'
   exp: number
   iat: number
+  sid?: string
 }

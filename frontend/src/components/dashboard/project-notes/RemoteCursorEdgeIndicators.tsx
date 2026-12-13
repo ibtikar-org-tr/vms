@@ -22,13 +22,13 @@ function readCaretColor(caret: HTMLElement) {
 
 function collectOffscreenCursors(container: HTMLElement): OffscreenCursor[] {
   const containerRect = container.getBoundingClientRect()
-  const carets = container.querySelectorAll<HTMLElement>('.collaboration-cursor__caret')
+  const carets = container.querySelectorAll<HTMLElement>('.collaboration-carets__caret')
   const results: OffscreenCursor[] = []
   const seen = new Set<string>()
 
   carets.forEach((caret, index) => {
     const rect = caret.getBoundingClientRect()
-    const label = caret.querySelector('.collaboration-cursor__label')
+    const label = caret.querySelector('.collaboration-carets__label')
     const name = label?.textContent?.trim() || `مستخدم ${index + 1}`
     const color = readCaretColor(caret)
     const identity = `${name}:${color}`
@@ -98,13 +98,11 @@ export function RemoteCursorEdgeIndicators({
 
   useEffect(() => {
     if (!enabled || !editor) {
-      setCursors([])
       return
     }
 
     const container = scrollContainerRef.current
     if (!container) {
-      setCursors([])
       return
     }
 
@@ -145,7 +143,7 @@ export function RemoteCursorEdgeIndicators({
     }
   }, [editor, enabled, scrollContainerRef])
 
-  if (!enabled || cursors.length === 0) {
+  if (!enabled || !editor || cursors.length === 0) {
     return null
   }
 

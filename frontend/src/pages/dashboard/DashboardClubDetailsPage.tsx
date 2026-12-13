@@ -16,7 +16,6 @@ import {
 import type { VmsClub, VmsClubMember, VmsProject, VmsProjectMember } from '../../types/vms'
 import { getStoredUser } from '../../utils/auth'
 import { ImageUploader } from '../../components/ImageUploader'
-import { SkillsField } from '../../components/SkillsField'
 import { LocationDetailsComponent } from '../../components/registration/sections/personal-info-section/LocationDetailsComponent'
 import { initialRegistrationFormData } from '../../types/registration'
 import type { RegistrationFormData } from '../../types/registration'
@@ -46,7 +45,7 @@ export function DashboardClubDetailsPage() {
   const [telegramGroupId, setTelegramGroupId] = useState('')
   const [selectedBannerFile, setSelectedBannerFile] = useState<File | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
-  const [clubSkills, setClubSkills] = useState('')
+  const [, setClubSkills] = useState('')
 
   const [membershipNumberInput, setMembershipNumberInput] = useState('')
 
@@ -441,15 +440,7 @@ export function DashboardClubDetailsPage() {
             </label>
           )}
 
-          <div className="md:col-span-2">
-            <SkillsField
-              id="club-skills"
-              label="المهارات المرتبطة بالنادي"
-              value={clubSkills}
-              onChange={setClubSkills}
-              placeholder="ابحث عن مهارة أو أضف مهارة جديدة"
-            />
-          </div>
+
 
           <label className="space-y-1">
             <span className="text-xs font-medium text-slate-700">الظهور</span>

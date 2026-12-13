@@ -44,9 +44,9 @@ export function PersonalInfoSection({
             </p>
           ) : (
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-6 text-amber-900 wrap-break-word">
-              تأكّد أنّك مسجّل من بريدك الالكتروني الأساسي لأننا سنتواصل معك عبر هذا الايميل
+              استخدم بريدك الإلكتروني الأساسي، فهو وسيلتنا للتواصل معك.
               <br />
-              هام: هذا البريد الإلكتروني سوف تستخدمه في تسجيل الدخول لمنصّات التجمّع لاحقاً، وكذلك سيتمّ التواصل معك عبره، وسيكون من الصّعب تغيير لاحقاً
+              ستستخدم هذا البريد لتسجيل الدخول إلى منصّات التجمّع والتواصل مع الإدارة، وقد يصعب تغييره لاحقاً.
             </p>
           )}
         </div>
@@ -56,7 +56,7 @@ export function PersonalInfoSection({
           value={data.arName}
           onChange={(value) => onFieldChange('arName', value)}
           helperText="الاسم الكامل باللغة العربية"
-          validationPattern={/^\s*[أ-يءآًٌٍَُِْ]+(?:\s*[أ-يءآًٌٍَُِْ]+)+\s*$/}
+          validationPattern={/^\s*[\p{Script=Arabic}\p{M}]+(?:\s+[\p{Script=Arabic}\p{M}]+)+\s*$/u}
           validationMessage="يرجى كتابة الاسم الكامل باللغة العربيّة"
           required
         />

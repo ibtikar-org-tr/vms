@@ -1,6 +1,7 @@
 import { buildMemberTelegramDmLink, type TelegramMemberContact } from '../utils/telegram-links'
 import { sendBackendTelegramNotification } from './telegram-notification.service'
 import type { AppBindings } from '../types/bindings'
+import { notify } from './operations.service'
 
 interface TaskAssignmentNotificationOptions {
   assignedTo: string
@@ -68,6 +69,7 @@ export async function notifyTaskReminder(env: AppBindings, options: TaskAssignme
   if (!assignee) {
     return { success: false as const, error: 'Task has no assignee.' }
   }
+  await notify(env,assignee,'تذكير بمهمة',options.taskName,`/projects/${encodeURIComponent(options.projectId)}`,`task-reminder:${crypto.randomUUID()}`);
 
   const taskName = sanitizeBoldValue(options.taskName)
   const projectName = sanitizeBoldValue(options.projectName)
@@ -126,13 +128,14 @@ export async function notifyTaskReminder(env: AppBindings, options: TaskAssignme
     console.warn('Telegram task reminder notification failed:', result)
   }
 
-  return result
+  return result.success ? result : { success: true as const, channel: 'in_app' }
 }
 
 export async function notifyAssignedTask(env: AppBindings, options: TaskAssignmentNotificationOptions) {
   if (!options.assignedTo?.trim()) {
     return
   }
+  await notify(env,options.assignedTo.trim(),'أُسندت إليك مهمة جديدة',`${options.taskName}\nالمشروع: ${options.projectName}`,`/projects/${encodeURIComponent(options.projectId)}`,`task-assigned:${crypto.randomUUID()}`);
 
   const message = buildTaskAssignmentMessage(options)
   const frontendBaseUrl = env.FRONTEND_BASE_URL?.trim().replace(/\/+$/, '')

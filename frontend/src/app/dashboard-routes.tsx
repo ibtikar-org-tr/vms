@@ -1,123 +1,213 @@
-import { lazyRoute } from './lazy-route'
-import type { RouteObject } from 'react-router-dom'
+import { Navigate } from "react-router-dom";
+import { lazyRoute } from "./lazy-route";
+import type { RouteObject } from "react-router-dom";
 
 export const dashboardRouteChildren: RouteObject[] = [
   {
-    index: true,
-    hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardMainPage'), 'DashboardMainPage'),
+    path: "members/:membershipNumber",
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardMemberPage"),
+      "DashboardMemberPage",
+    ),
   },
-  {
-    path: 'agenda',
-    hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardAgendaPage'), 'DashboardAgendaPage'),
-  },
-  {
-    path: 'profile',
-    hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardProfilePage'), 'DashboardProfilePage'),
-  },
-  {
-    path: 'community',
-    hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardCommunityPage'), 'DashboardCommunityPage'),
-  },
-  {
-    path: 'assembly',
-    hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardAssemblyPage'), 'DashboardAssemblyPage'),
-  },
-  {
-    path: 'integrations',
+  ...[
+    "operations/:section",
+    "operations/:section/:formId",
+    "operations/:section/:formId/:action",
+  ].map((path) => ({
+    path,
     hydrateFallbackElement: <div />,
     lazy: lazyRoute(
-      () => import('../pages/dashboard/DashboardIntegrationsPage'),
-      'DashboardIntegrationsPage',
+      () => import("../pages/dashboard/DashboardOperationsPage"),
+      "DashboardOperationsPage",
+    ),
+  })),
+  {
+    path: "settings",
+    hydrateFallbackElement: <div />,
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardSettingsPage"),
+      "DashboardSettingsPage",
     ),
   },
   {
-    path: 'projects',
+    index: true,
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardProjectsPage'), 'DashboardProjectsPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardMainPage"),
+      "DashboardMainPage",
+    ),
   },
   {
-    path: 'projects/:projectID/sub-projects',
+    path: "agenda",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardProjectSubProjectsPage'), 'DashboardProjectSubProjectsPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardAgendaPage"),
+      "DashboardAgendaPage",
+    ),
   },
   {
-    path: 'projects/:projectID',
+    path: "profile",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardProjectDetailsPage'), 'DashboardProjectDetailsPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardProfilePage"),
+      "DashboardProfilePage",
+    ),
   },
   {
-    path: 'projects/:projectID/events',
+    path: "community",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardProjectEventsPage'), 'DashboardProjectEventsPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardCommunityPage"),
+      "DashboardCommunityPage",
+    ),
   },
   {
-    path: 'projects/:projectID/clubs',
-    hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardProjectClubsPage'), 'DashboardProjectClubsPage'),
+    path: "assembly",
+    element: <Navigate to="/community" replace />,
   },
   {
-    path: 'projects/:projectID/positions',
+    path: "integrations",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardProjectPositionsPage'), 'DashboardProjectPositionsPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardIntegrationsPage"),
+      "DashboardIntegrationsPage",
+    ),
   },
   {
-    path: 'projects/:projectID/notes',
+    path: "projects",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardProjectNotesPage'), 'DashboardProjectNotesPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardProjectsPage"),
+      "DashboardProjectsPage",
+    ),
   },
   {
-    path: 'volunteering',
+    path: "projects/:projectID/sub-projects",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardVolunteeringPage'), 'DashboardVolunteeringPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardProjectSubProjectsPage"),
+      "DashboardProjectSubProjectsPage",
+    ),
   },
   {
-    path: 'events',
+    path: "projects/:projectID",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardEventsPage'), 'DashboardEventsPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardProjectDetailsPage"),
+      "DashboardProjectDetailsPage",
+    ),
   },
   {
-    path: 'clubs',
+    path: "projects/:projectID/events",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardClubsPage'), 'DashboardClubsPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardProjectEventsPage"),
+      "DashboardProjectEventsPage",
+    ),
   },
   {
-    path: 'clubs/:clubID',
+    path: "projects/:projectID/clubs",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardClubPage'), 'DashboardClubPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardProjectClubsPage"),
+      "DashboardProjectClubsPage",
+    ),
   },
   {
-    path: 'clubs/:clubID/edit',
+    path: "projects/:projectID/positions",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardClubDetailsPage'), 'DashboardClubDetailsPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardProjectPositionsPage"),
+      "DashboardProjectPositionsPage",
+    ),
   },
   {
-    path: 'event/:eventID/edit',
+    path: "projects/:projectID/notes",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardEventEditPage'), 'DashboardEventEditPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardProjectNotesPage"),
+      "DashboardProjectNotesPage",
+    ),
   },
   {
-    path: 'event/:eventID/admin',
+    path: "volunteering",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardEventAdminPage'), 'DashboardEventAdminPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardVolunteeringPage"),
+      "DashboardVolunteeringPage",
+    ),
   },
   {
-    path: 'events/:eventID',
+    path: "events",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardEventDetailsPage'), 'DashboardEventDetailsPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardEventsPage"),
+      "DashboardEventsPage",
+    ),
   },
   {
-    path: 'event/:eventID',
+    path: "clubs",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardEventDetailsPage'), 'DashboardEventDetailsPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardClubsPage"),
+      "DashboardClubsPage",
+    ),
   },
   {
-    path: 'positions/:positionID/edit',
+    path: "clubs/:clubID",
     hydrateFallbackElement: <div />,
-    lazy: lazyRoute(() => import('../pages/dashboard/DashboardPositionEditPage'), 'DashboardPositionEditPage'),
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardClubPage"),
+      "DashboardClubPage",
+    ),
   },
-] 
+  {
+    path: "clubs/:clubID/edit",
+    hydrateFallbackElement: <div />,
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardClubDetailsPage"),
+      "DashboardClubDetailsPage",
+    ),
+  },
+  {
+    path: "event/:eventID/edit",
+    hydrateFallbackElement: <div />,
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardEventEditPage"),
+      "DashboardEventEditPage",
+    ),
+  },
+  {
+    path: "event/:eventID/admin",
+    hydrateFallbackElement: <div />,
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardEventAdminPage"),
+      "DashboardEventAdminPage",
+    ),
+  },
+  {
+    path: "events/:eventID",
+    hydrateFallbackElement: <div />,
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardEventDetailsPage"),
+      "DashboardEventDetailsPage",
+    ),
+  },
+  {
+    path: "event/:eventID",
+    hydrateFallbackElement: <div />,
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardEventDetailsPage"),
+      "DashboardEventDetailsPage",
+    ),
+  },
+  {
+    path: "positions/:positionID/edit",
+    hydrateFallbackElement: <div />,
+    lazy: lazyRoute(
+      () => import("../pages/dashboard/DashboardPositionEditPage"),
+      "DashboardPositionEditPage",
+    ),
+  },
+];

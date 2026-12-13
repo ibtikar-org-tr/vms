@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
@@ -10,7 +10,7 @@ import { NoteAiCommandControl, createPendingDecisions } from './NoteAiCommandCon
 import { NoteAiInlineDiff, type NoteAiProposal } from './NoteAiInlineDiff'
 import type { DiffHunkDecision } from './note-ai-diff'
 import { NoteDownloadControl } from './NoteDownloadControl'
-import { NoteMarkdownCodeEditor } from './NoteMarkdownCodeEditor'
+const NoteMarkdownCodeEditor = lazy(() => import('./NoteMarkdownCodeEditor').then(module => ({ default: module.NoteMarkdownCodeEditor })))
 import { NoteMarkdownEditorToolbar } from './NoteMarkdownEditorToolbar'
 import { NoteOnlineUsers, type ResolvedOnlineUser } from './NoteOnlineUsers'
 import {
@@ -99,7 +99,8 @@ export function CollaborativeMarkdownEditor({
       editable: isCollaborative,
       extensions: [
         StarterKit.configure({
-          history: isCollaborative ? false : undefined,
+          undoRedo: isCollaborative ? false : undefined,
+          link: false,
         }),
         Link.configure({
           openOnClick: false,
@@ -126,28 +127,26 @@ export function CollaborativeMarkdownEditor({
     [noteId, readOnly, isCollaborative],
   )
 
-  useEffect(() => {
-    if (seedNoteIdRef.current !== noteId) {
-      seedNoteIdRef.current = noteId
-      hasSeededRef.current = false
+  const [previousNoteId, setPreviousNoteId] = useState(noteId)
+  if (previousNoteId !== noteId) {
+      setPreviousNoteId(noteId)
       setViewMode('visual')
       setMarkdownSource('')
       setMarkdownApplyError(null)
-      markdownDirtyRef.current = false
       setAiProposal(null)
       setAiDecisions({})
-    }
-  }, [noteId])
+  }
+  useEffect(() => { seedNoteIdRef.current = noteId; hasSeededRef.current = false; markdownDirtyRef.current = false }, [noteId])
 
   // Seed Y.Text from SQL only after Yjs sync, then mirror into TipTap.
   useEffect(() => {
-    if (!editor || !yText || !yDoc || readOnly || !isSynced || hasSeededRef.current) {
+    if (!editor || editor.isDestroyed || !yText || !yDoc || readOnly || !isSynced || hasSeededRef.current) {
       return
     }
 
     if (yText.length > 0) {
       applyingRemoteRef.current = true
-      editor.commands.setContent(markdownToHtml(yText.toString()), false)
+      editor.commands.setContent(markdownToHtml(yText.toString()), { emitUpdate: false })
       applyingRemoteRef.current = false
       hasSeededRef.current = true
       return
@@ -166,14 +165,14 @@ export function CollaborativeMarkdownEditor({
     applyingLocalRef.current = false
 
     applyingRemoteRef.current = true
-    editor.commands.setContent(markdownToHtml(seed), false)
+    editor.commands.setContent(markdownToHtml(seed), { emitUpdate: false })
     applyingRemoteRef.current = false
     hasSeededRef.current = true
   }, [editor, initialContent, isSynced, readOnly, yDoc, yText])
 
   // Visual TipTap → Y.Text (source of truth for markdown notes).
   useEffect(() => {
-    if (!editor || !yText || !yDoc || readOnly) {
+    if (!editor || editor.isDestroyed || !yText || !yDoc || readOnly) {
       return
     }
 
@@ -198,7 +197,7 @@ export function CollaborativeMarkdownEditor({
 
   // Remote Y.Text → TipTap (and Markdown pane when not dirty).
   useEffect(() => {
-    if (!editor || !yText || readOnly) {
+    if (!editor || editor.isDestroyed || !yText || readOnly) {
       return
     }
 
@@ -211,7 +210,7 @@ export function CollaborativeMarkdownEditor({
 
       if (viewMode === 'visual') {
         applyingRemoteRef.current = true
-        editor.commands.setContent(markdownToHtml(nextMarkdown), false)
+        editor.commands.setContent(markdownToHtml(nextMarkdown), { emitUpdate: false })
         applyingRemoteRef.current = false
       } else if (viewMode === 'markdown' && !markdownDirtyRef.current) {
         setMarkdownSource(formatNoteMarkdownForEditing(nextMarkdown))
@@ -225,19 +224,19 @@ export function CollaborativeMarkdownEditor({
   }, [editor, readOnly, viewMode, yText])
 
   useEffect(() => {
-    if (!editor) {
+    if (!editor || editor.isDestroyed) {
       return
     }
 
-    editor.setEditable(canEdit && viewMode === 'visual')
+    editor.setEditable(canEdit && viewMode === 'visual', false)
   }, [canEdit, editor, viewMode])
 
   useEffect(() => {
-    if (!editor || !readOnly) {
+    if (!editor || editor.isDestroyed || !readOnly) {
       return
     }
 
-    editor.commands.setContent(staticContent, false)
+    editor.commands.setContent(staticContent, { emitUpdate: false })
   }, [editor, readOnly, staticContent])
 
   useEffect(() => {
@@ -253,7 +252,7 @@ export function CollaborativeMarkdownEditor({
 
   // Keep the Markdown pane in sync with collaborative visual edits until the user edits the source.
   useEffect(() => {
-    if (!editor || viewMode !== 'markdown' || markdownDirtyRef.current) {
+    if (!editor || editor.isDestroyed || viewMode !== 'markdown' || markdownDirtyRef.current) {
       return
     }
 
@@ -303,7 +302,7 @@ export function CollaborativeMarkdownEditor({
       return
     }
 
-    if (!editor) {
+    if (!editor || editor.isDestroyed) {
       setViewMode('visual')
       return
     }
@@ -317,7 +316,7 @@ export function CollaborativeMarkdownEditor({
     try {
       const normalized = normalizeNoteMarkdownInput(markdownSource)
       const html = markdownToHtml(normalized)
-      const applied = editor.commands.setContent(html, true)
+      const applied = editor.commands.setContent(html, { emitUpdate: true })
 
       if (!applied) {
         setMarkdownApplyError('تعذر تطبيق Markdown. تحقق من الصيغة ثم حاول مرة أخرى.')
@@ -471,13 +470,13 @@ export function CollaborativeMarkdownEditor({
               })
             }}
             onApply={(content) => {
-              if (!editor || !canEdit) {
+              if (!editor || editor.isDestroyed || !canEdit) {
                 return
               }
 
               const normalized = normalizeNoteMarkdownInput(content).trim()
               const html = markdownToHtml(normalized)
-              editor.commands.setContent(html, true)
+              editor.commands.setContent(html, { emitUpdate: true })
 
               if (yText && yDoc) {
                 applyingLocalRef.current = true
@@ -500,7 +499,7 @@ export function CollaborativeMarkdownEditor({
             }}
           />
         ) : viewMode === 'markdown' ? (
-          <NoteMarkdownCodeEditor
+          <Suspense fallback={<p role="status">جارٍ تحميل محرر المصدر…</p>}><NoteMarkdownCodeEditor
             value={markdownSource}
             readOnly={readOnly || !canEdit}
             onChange={(nextValue) => {
@@ -508,7 +507,7 @@ export function CollaborativeMarkdownEditor({
               setMarkdownApplyError(null)
               setMarkdownSource(nextValue)
             }}
-          />
+          /></Suspense>
         ) : (
           <EditorContent editor={editor} className="min-h-full" />
         )}

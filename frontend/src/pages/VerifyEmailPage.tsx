@@ -12,11 +12,10 @@ export function VerifyEmailPage() {
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')?.trim() ?? ''
   const [message, setMessage] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [requestError, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!token) {
-      setError('رابط التأكيد غير مكتمل.')
       return
     }
 
@@ -38,6 +37,7 @@ export function VerifyEmailPage() {
     }
   }, [token])
 
+  const error = !token ? 'رابط التأكيد غير مكتمل.' : requestError
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-10" dir="rtl">
       <section className="mx-auto max-w-lg rounded-3xl bg-white p-6 shadow-xl md:p-8">

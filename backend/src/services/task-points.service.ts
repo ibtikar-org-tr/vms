@@ -1,39 +1,45 @@
 import {
   createPointTransaction,
   listPointTransactionsByTask,
-} from '../repositories/vms-point-transactions.repository'
-import { addToUserPointBalance } from '../repositories/users.repository'
-import type { D1DatabaseLike } from '../types/bindings'
+} from "../repositories/vms-point-transactions.repository";
+import { addToUserPointBalance } from "../repositories/users.repository";
+import type { D1DatabaseLike } from "../types/bindings";
 
 export interface TaskPointsState {
-  id: string
-  status: string
-  points: number
-  assignedTo: string | null
-  completedBy: string | null
-  approvedBy: string | null
+  id: string;
+  status: string;
+  points: number;
+  assignedTo: string | null;
+  completedBy: string | null;
+  approvedBy: string | null;
 }
 
-const COMPLETED_STATUS = 'completed'
+const COMPLETED_STATUS = "completed";
 
-const TASK_REWARD_TYPES = ['task_reward', 'task_reward_reversal'] as const
+const TASK_REWARD_TYPES = ["task_reward", "task_reward_reversal"] as const;
 
 interface ApplyDeltaParams {
-  membersDb: D1DatabaseLike
-  vmsDb: D1DatabaseLike
-  taskId: string
-  membershipNumber: string
-  delta: number
+  membersDb: D1DatabaseLike;
+  vmsDb: D1DatabaseLike;
+  taskId: string;
+  membershipNumber: string;
+  delta: number;
 }
 
-async function applyPointsDelta({ membersDb, vmsDb, taskId, membershipNumber, delta }: ApplyDeltaParams) {
+async function applyPointsDelta({
+  membersDb,
+  vmsDb,
+  taskId,
+  membershipNumber,
+  delta,
+}: ApplyDeltaParams) {
   if (!Number.isFinite(delta) || delta === 0) {
-    return
+    return;
   }
 
-  const amount = Math.trunc(delta)
-  const transactionId = crypto.randomUUID()
-  const type = amount > 0 ? 'task_reward' : 'task_reward_reversal'
+  const amount = Math.trunc(delta);
+  const transactionId = crypto.randomUUID();
+  const type = amount > 0 ? "task_reward" : "task_reward_reversal";
 
   // Audit row first; if balance update fails we still have a record to reconcile from.
   await createPointTransaction(vmsDb, transactionId, {
@@ -41,18 +47,26 @@ async function applyPointsDelta({ membersDb, vmsDb, taskId, membershipNumber, de
     taskId,
     amount,
     type,
-  })
+  });
 
-  await addToUserPointBalance(membersDb, membershipNumber, amount)
+  await addToUserPointBalance(membersDb, membershipNumber, amount);
 }
 
-async function getNetRewardSumsByMember(vmsDb: D1DatabaseLike, taskId: string): Promise<Map<string, number>> {
-  const existing = await listPointTransactionsByTask(vmsDb, taskId, [...TASK_REWARD_TYPES])
-  const sums = new Map<string, number>()
+async function getNetRewardSumsByMember(
+  vmsDb: D1DatabaseLike,
+  taskId: string,
+): Promise<Map<string, number>> {
+  const existing = await listPointTransactionsByTask(vmsDb, taskId, [
+    ...TASK_REWARD_TYPES,
+  ]);
+  const sums = new Map<string, number>();
   for (const tx of existing) {
-    sums.set(tx.membershipNumber, (sums.get(tx.membershipNumber) ?? 0) + tx.amount)
+    sums.set(
+      tx.membershipNumber,
+      (sums.get(tx.membershipNumber) ?? 0) + tx.amount,
+    );
   }
-  return sums
+  return sums;
 }
 
 /**
@@ -64,11 +78,11 @@ async function reverseNetTaskRewardsForTask(
   vmsDb: D1DatabaseLike,
   taskId: string,
 ) {
-  const sumsByMember = await getNetRewardSumsByMember(vmsDb, taskId)
+  const sumsByMember = await getNetRewardSumsByMember(vmsDb, taskId);
 
   for (const [member, sum] of sumsByMember) {
     if (sum === 0) {
-      continue
+      continue;
     }
     await applyPointsDelta({
       membersDb,
@@ -76,34 +90,37 @@ async function reverseNetTaskRewardsForTask(
       taskId,
       membershipNumber: member,
       delta: -sum,
-    })
+    });
   }
 }
 
 function pickRecipient(state: TaskPointsState): string | null {
-  const completedBy = state.completedBy?.trim()
+  const completedBy = state.completedBy?.trim();
   if (completedBy) {
-    return completedBy
+    return completedBy;
   }
 
-  const assignedTo = state.assignedTo?.trim()
-  return assignedTo || null
+  const assignedTo = state.assignedTo?.trim();
+  return assignedTo || null;
 }
 
 function isCompleted(state: TaskPointsState | null): boolean {
-  return state?.status === COMPLETED_STATUS
+  return (
+    Boolean(state?.approvedBy) &&
+    (state?.status === COMPLETED_STATUS || state?.status === "archived")
+  );
 }
 
 function effectiveAward(state: TaskPointsState | null): number {
   if (!isCompleted(state) || !state) {
-    return 0
+    return 0;
   }
 
   if (!Number.isFinite(state.points) || state.points <= 0) {
-    return 0
+    return 0;
   }
 
-  return Math.trunc(state.points)
+  return Math.trunc(state.points);
 }
 
 /**
@@ -127,26 +144,26 @@ export async function syncTaskCompletionPoints(
   before: TaskPointsState | null,
   after: TaskPointsState,
 ): Promise<void> {
-  const wasCompleted = isCompleted(before)
-  const completedNow = isCompleted(after)
+  const wasCompleted = isCompleted(before);
+  const completedNow = isCompleted(after);
 
   if (wasCompleted && !completedNow) {
-    await reverseNetTaskRewardsForTask(membersDb, vmsDb, after.id)
-    return
+    await reverseNetTaskRewardsForTask(membersDb, vmsDb, after.id);
+    return;
   }
 
   if (!completedNow) {
-    return
+    return;
   }
 
-  const sumsByMember = await getNetRewardSumsByMember(vmsDb, after.id)
+  const sumsByMember = await getNetRewardSumsByMember(vmsDb, after.id);
 
-  const recipient = pickRecipient(after)
-  const targetAmount = effectiveAward(after)
+  const recipient = pickRecipient(after);
+  const targetAmount = effectiveAward(after);
 
   for (const [member, sum] of sumsByMember) {
     if (member === recipient || sum === 0) {
-      continue
+      continue;
     }
     await applyPointsDelta({
       membersDb,
@@ -154,18 +171,18 @@ export async function syncTaskCompletionPoints(
       taskId: after.id,
       membershipNumber: member,
       delta: -sum,
-    })
+    });
   }
 
   if (!recipient) {
-    return
+    return;
   }
 
-  const existingForRecipient = sumsByMember.get(recipient) ?? 0
-  const diff = targetAmount - existingForRecipient
+  const existingForRecipient = sumsByMember.get(recipient) ?? 0;
+  const diff = targetAmount - existingForRecipient;
 
   if (diff === 0) {
-    return
+    return;
   }
 
   await applyPointsDelta({
@@ -174,5 +191,5 @@ export async function syncTaskCompletionPoints(
     taskId: after.id,
     membershipNumber: recipient,
     delta: diff,
-  })
+  });
 }

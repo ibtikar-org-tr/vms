@@ -1,3 +1,4 @@
+import { arabicApiError } from '../utils/api-error-message'
 import type {
   VmsClub,
   VmsClubDashboard,
@@ -40,7 +41,7 @@ import type {
 } from '../types/auth'
 import type { MemberProfile } from '../types/profile'
 
-import { API_BASE, apiDelete, apiDownload, apiFetch, apiGetJson, apiPostJson, apiPutJson, fetchPublicJson, logoutRequest } from './client'
+import { localizedFetch, API_BASE, apiDelete, apiDownload, apiFetch, apiGetJson, apiPostJson, apiPutJson, fetchPublicJson, logoutRequest } from './client'
 import { TelegramActivationRequiredError } from '../utils/login-errors'
 
 const GET_CACHE_TTL_MS = 1500
@@ -105,8 +106,8 @@ async function deleteJson(path: string): Promise<void> {
   return apiDelete(path)
 }
 
-export async function login(payload: { identifier: string; password: string }): Promise<LoginResponse> {
-  const response = await fetch(`${API_BASE}/login`, {
+export async function login(payload: { identifier: string; password: string; otp?: string }): Promise<LoginResponse> {
+  const response = await localizedFetch(`${API_BASE}/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -119,12 +120,12 @@ export async function login(payload: { identifier: string; password: string }): 
       if (body.code === 'TELEGRAM_BOT_REQUIRED') {
         const message =
           typeof body.error === 'string' && body.error.trim()
-            ? body.error
+            ? arabicApiError(body.error)
             : 'يجب تفعيل بوت تيليغرام قبل تسجيل الدخول.'
         throw new TelegramActivationRequiredError(message)
       }
       if (typeof body.error === 'string' && body.error.trim()) {
-        throw new Error(body.error)
+        throw new Error(arabicApiError(body.error))
       }
     } catch (parseError) {
       if (parseError instanceof TelegramActivationRequiredError || parseError instanceof Error) {
@@ -132,7 +133,7 @@ export async function login(payload: { identifier: string; password: string }): 
       }
     }
 
-    throw new Error(`Request failed (${response.status})`)
+    throw new Error('تعذّر إتمام الطلب. حاول مرة أخرى.')
   }
 
   return (await response.json()) as LoginResponse
@@ -232,6 +233,7 @@ export function createAssemblyAnnouncement(payload: {
   body: string
   sendEmail: boolean
   sendTelegram: boolean
+  sendInApp?: boolean
   imageUrl?: string | null
 }) {
   return postJson<
@@ -318,7 +320,7 @@ export function retryEventAnnouncement(eventId: string, announcementId: string, 
 }
 
 export function fetchProfile(membershipNumber: string) {
-  return fetchJson<{ profile: MemberProfile }>(`/profile/${encodeURIComponent(membershipNumber)}`)
+  return fetchJson<{ profile: MemberProfile }>(`/profile/${encodeURIComponent(membershipNumber)}`, { cache: false })
 }
 
 export function updateProfile(
@@ -335,7 +337,7 @@ export function updateProfile(
     address: string
     educationLevel: string
     school: string
-    graduationYear: number
+    graduationYear: number | null
     fieldOfStudy: string
     bloodType: string
     socialMediaLinks: string
@@ -386,7 +388,7 @@ export function createProject(
     status: 'active' | 'completed' | 'archived'
     skills?: Record<string, string>
   },
-  membershipNumber: string,
+  _membershipNumber: string,
 ) {
   const query = ``
   return postJson<{ project: VmsProject }, typeof payload>(`/projects${query}`, payload)
@@ -395,6 +397,10 @@ export function createProject(
 export function fetchProjectById(projectId: string, membershipNumber?: string) {
   const query = membershipNumber ? `` : ''
   return fetchJson<{ project: VmsProject }>(`/projects/${encodeURIComponent(projectId)}${query}`)
+}
+
+export function deleteProject(projectId:string){
+  return deleteJson(`/projects/${encodeURIComponent(projectId)}`)
 }
 
 export function updateProject(
@@ -408,7 +414,7 @@ export function updateProject(
     status: 'active' | 'completed' | 'archived'
     skills: Record<string, string>
   }>,
-  membershipNumber: string,
+  _membershipNumber: string,
 ) {
   return putJson<{ project: VmsProject }, typeof payload>(
     `/projects/${encodeURIComponent(projectId)}`,
@@ -446,6 +452,7 @@ export function fetchAgenda(options: {
   return fetchJson<{
     from: string
     to: string
+    participations: Array<{ id: string; name: string; startTime: string; endTime: string; projectId: string; projectName: string }>
     tasks: Array<{
       id: string
       name: string
@@ -486,7 +493,7 @@ export function createTask(payload: {
   points?: number
   assignedTo?: string
   skills?: Record<string, string>
-}, membershipNumber: string) {
+}, _membershipNumber: string) {
   return postJson<{ task: VmsTask }, typeof payload>(
     `/tasks`,
     payload,
@@ -508,7 +515,7 @@ export function generateTaskWithAi(payload: { projectId: string; prompt: string;
   >(`/tasks/ai-generate`, payload)
 }
 
-export function remindTask(taskId: string, membershipNumber: string) {
+export function remindTask(taskId: string, _membershipNumber: string) {
   return postJson<{ task: VmsTask; remindedAt: string }, Record<string, never>>(
     `/tasks/${encodeURIComponent(taskId)}/remind`,
     {},
@@ -518,6 +525,8 @@ export function remindTask(taskId: string, membershipNumber: string) {
 export function updateTask(
   taskId: string,
   payload: Partial<{
+    completionMinutes: number
+    completionNote: string
     projectId: string
     name: string
     description: string
@@ -532,7 +541,7 @@ export function updateTask(
     approvedBy: string
     skills: Record<string, string>
   }>,
-  membershipNumber: string,
+  _membershipNumber: string,
 ) {
   return putJson<{ task: VmsTask }, typeof payload>(
     `/tasks/${encodeURIComponent(taskId)}`,
@@ -1048,12 +1057,12 @@ export function fetchProjectMembers(projectId?: string) {
   return fetchJson<{ projectMembers: VmsProjectMember[] }>(`/project-members${query}`)
 }
 
-export function fetchProjectPositions(projectId: string, membershipNumber: string) {
+export function fetchProjectPositions(projectId: string, _membershipNumber: string) {
   const query = `?projectId=${encodeURIComponent(projectId)}`
   return fetchJson<{ positions: VmsPosition[] }>(`/positions${query}`)
 }
 
-export function fetchOpenPositions(membershipNumber: string) {
+export function fetchOpenPositions(_membershipNumber: string) {
   return fetchJson<{ positions: VmsPosition[] }>(`/positions`)
 }
 
@@ -1064,6 +1073,7 @@ export function fetchPositionById(positionId: string, membershipNumber?: string)
 
 export function createProjectPosition(
   payload: {
+    dates?:string[]
     projectId: string
     name: string
     description?: string
@@ -1071,7 +1081,7 @@ export function createProjectPosition(
     seats?: number
     status?: 'open' | 'filled' | 'closed'
   },
-  membershipNumber: string,
+  _membershipNumber: string,
 ) {
   return postJson<{ position: VmsPosition }, typeof payload>(
     `/positions`,
@@ -1089,7 +1099,7 @@ export function updateProjectPosition(
     seats: number
     status: 'open' | 'filled' | 'closed'
   }>,
-  membershipNumber: string,
+  _membershipNumber: string,
 ) {
   return putJson<{ position: VmsPosition }, typeof payload>(
     `/positions/${encodeURIComponent(positionId)}`,
@@ -1097,7 +1107,7 @@ export function updateProjectPosition(
   )
 }
 
-export function deleteProjectPosition(positionId: string, membershipNumber: string) {
+export function deleteProjectPosition(positionId: string, _membershipNumber: string) {
   return deleteJson(`/positions/${encodeURIComponent(positionId)}`)
 }
 
@@ -1106,7 +1116,7 @@ export function createPositionApplication(
   payload: {
     motivationLetter?: string
   },
-  membershipNumber: string,
+  _membershipNumber: string,
 ) {
   return postJson<{ positionApplication: VmsPositionApplication }, typeof payload>(
     `/positions/${encodeURIComponent(positionId)}/applications`,
@@ -1125,8 +1135,10 @@ export function reviewPositionApplication(
   applicationId: string,
   payload: {
     status: 'accepted' | 'rejected'
+    note?: string
+    adminNote?: string
   },
-  membershipNumber: string,
+  _membershipNumber: string,
 ) {
   return putJson<{ position: VmsPosition; positionApplication: VmsPositionApplication }, typeof payload>(
     `/position-applications/${encodeURIComponent(applicationId)}`,
@@ -1138,7 +1150,7 @@ export function createProjectMember(payload: {
   projectId: string
   membershipNumber: string
   role: 'member' | 'manager' | 'observer'
-}, actorMembershipNumber: string) {
+}, _actorMembershipNumber: string) {
   return postJson<{ projectMember: VmsProjectMember }, typeof payload>(
     `/project-members`,
     payload,
@@ -1197,7 +1209,7 @@ export function createClub(payload: {
   visibility: 'public' | 'private' | 'draft'
   joinPolicy: 'auto_approve' | 'request_to_join' | 'invite_only'
   skills?: Record<string, string>
-}, actorMembershipNumber: string) {
+}, _actorMembershipNumber: string) {
   return postJson<{ club: VmsClub }, typeof payload>(
     `/clubs`,
     payload,
@@ -1219,7 +1231,7 @@ export function updateClub(
     joinPolicy: 'auto_approve' | 'request_to_join' | 'invite_only'
     skills: Record<string, string>
   }>,
-  actorMembershipNumber: string,
+  _actorMembershipNumber: string,
 ) {
   return putJson<{ club: VmsClub }, typeof payload>(
     `/clubs/${encodeURIComponent(clubId)}`,
@@ -1227,7 +1239,7 @@ export function updateClub(
   )
 }
 
-export function deleteClub(clubId: string, actorMembershipNumber: string) {
+export function deleteClub(clubId: string, _actorMembershipNumber: string) {
   return deleteJson(`/clubs/${encodeURIComponent(clubId)}`)
 }
 
@@ -1249,7 +1261,7 @@ export function fetchClubMembers(clubId?: string, status?: 'active' | 'pending' 
 export function createClubMember(payload: {
   clubId: string
   membershipNumber: string
-}, actorMembershipNumber: string) {
+}, _actorMembershipNumber: string) {
   return postJson<{ clubMember: VmsClubMember }, typeof payload>(
     `/club-members`,
     payload,
@@ -1273,7 +1285,7 @@ export function updateClubMember(
   clubId: string,
   membershipNumber: string,
   payload: { status: 'active' | 'pending' | 'rejected' },
-  actorMembershipNumber: string,
+  _actorMembershipNumber: string,
 ) {
   return putJson<{ clubMember: VmsClubMember }, typeof payload>(
     `/club-members/${encodeURIComponent(clubId)}/${encodeURIComponent(membershipNumber)}`,
@@ -1281,7 +1293,7 @@ export function updateClubMember(
   )
 }
 
-export function deleteClubMember(clubId: string, membershipNumber: string, actorMembershipNumber: string) {
+export function deleteClubMember(clubId: string, membershipNumber: string, _actorMembershipNumber: string) {
   return deleteJson(
     `/club-members/${encodeURIComponent(clubId)}/${encodeURIComponent(membershipNumber)}`,
   )
@@ -1342,16 +1354,12 @@ export function editProjectNoteWithAi(
 }
 
 export function getProjectNotesRoomWebSocketUrl(projectId: string, token: string) {
-  const memberMsBaseUrl = (import.meta.env.VITE_MEMBER_MS as string | undefined)?.trim()
-
-  if (memberMsBaseUrl) {
-    const wsBase = memberMsBaseUrl.replace(/^http/i, 'ws').replace(/\/+$/, '')
-    return `${wsBase}/api/projects/${encodeURIComponent(projectId)}/notes/ws?token=${encodeURIComponent(token)}`
-  }
-
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const host = import.meta.env.DEV ? `${window.location.hostname}:5931` : window.location.host
-  return `${protocol}//${host}/ms/membership-app/api/projects/${encodeURIComponent(projectId)}/notes/ws?token=${encodeURIComponent(token)}`
+  const configured = (import.meta.env.VITE_MEMBER_MS as string | undefined)?.trim()
+  const base = new URL(configured || '/ms/membership-app', window.location.origin)
+  base.protocol = base.protocol === 'https:' || base.protocol === 'wss:' ? 'wss:' : 'ws:'
+  base.pathname = `${base.pathname.replace(/\/+$/, '')}/api/projects/${encodeURIComponent(projectId)}/notes/ws`
+  base.search = new URLSearchParams({ token }).toString()
+  return base.toString()
 }
 
 export async function uploadImages(files: File[]): Promise<{ images: string[] }> {
@@ -1364,13 +1372,13 @@ export async function uploadImages(files: File[]): Promise<{ images: string[] }>
   const response = await apiFetch('/images/upload', { method: 'POST', body: formData })
 
   if (!response.ok) {
-    const fallbackMessage = `Upload failed (${response.status})`
+    const fallbackMessage = 'تعذّر رفع الملف. حاول مرة أخرى.'
     let message = fallbackMessage
 
     try {
       const body = (await response.json()) as { error?: unknown }
       if (typeof body.error === 'string' && body.error.trim()) {
-        message = body.error
+        message = arabicApiError(body.error, fallbackMessage)
       }
     } catch {
       // Ignore JSON parsing errors and keep fallback message.
@@ -1393,13 +1401,13 @@ export async function uploadProfilePicture(file: File) {
   })
 
   if (!response.ok) {
-    const fallbackMessage = `Upload failed (${response.status})`
+    const fallbackMessage = 'تعذّر رفع الملف. حاول مرة أخرى.'
     let message = fallbackMessage
 
     try {
       const body = (await response.json()) as { error?: unknown }
       if (typeof body.error === 'string' && body.error.trim()) {
-        message = body.error
+        message = arabicApiError(body.error, fallbackMessage)
       }
     } catch {
       // Ignore JSON parsing errors and keep fallback message.
@@ -1421,13 +1429,13 @@ export async function uploadEventBanner(eventId: string, file: File) {
   })
 
   if (!response.ok) {
-    const fallbackMessage = `Upload failed (${response.status})`
+    const fallbackMessage = 'تعذّر رفع الملف. حاول مرة أخرى.'
     let message = fallbackMessage
 
     try {
       const body = (await response.json()) as { error?: unknown }
       if (typeof body.error === 'string' && body.error.trim()) {
-        message = body.error
+        message = arabicApiError(body.error, fallbackMessage)
       }
     } catch {
       // Ignore JSON parsing errors and keep fallback message.
@@ -1449,13 +1457,13 @@ export async function uploadClubBanner(clubId: string, file: File) {
   })
 
   if (!response.ok) {
-    const fallbackMessage = `Upload failed (${response.status})`
+    const fallbackMessage = 'تعذّر رفع الملف. حاول مرة أخرى.'
     let message = fallbackMessage
 
     try {
       const body = (await response.json()) as { error?: unknown }
       if (typeof body.error === 'string' && body.error.trim()) {
-        message = body.error
+        message = arabicApiError(body.error, fallbackMessage)
       }
     } catch {
       // Ignore JSON parsing errors and keep fallback message.

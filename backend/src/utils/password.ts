@@ -1,4 +1,4 @@
-const PBKDF2_ITERATIONS = 10000
+const PBKDF2_ITERATIONS = 100000
 const HASH_LENGTH_BYTES = 32
 const DEFAULT_GENERATED_PASSWORD_LENGTH = 12
 
@@ -72,7 +72,12 @@ export async function hashPassword(password: string): Promise<string> {
   return `pbkdf2_sha256$${PBKDF2_ITERATIONS}$${bytesToBase64(salt)}$${bytesToBase64(hashBytes)}`
 }
 
+export function passwordNeedsRehash(storedHash: string) {
+  return Number(storedHash.split('$')[1]) < PBKDF2_ITERATIONS
+}
+
 export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
+  try {
   const [algorithm, iterationsRaw, saltBase64, hashBase64] = storedHash.split('$')
 
   if (algorithm !== 'pbkdf2_sha256' || !iterationsRaw || !saltBase64 || !hashBase64) {
@@ -80,12 +85,13 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   }
 
   const iterations = Number(iterationsRaw)
-  if (!Number.isFinite(iterations) || iterations <= 0) {
+  if (!Number.isInteger(iterations) || iterations <= 0 || iterations > 1000000) {
     return false
   }
 
   const salt = base64ToBytes(saltBase64)
   const expectedHash = base64ToBytes(hashBase64)
+  if (salt.length < 16 || expectedHash.length !== HASH_LENGTH_BYTES) return false
   const normalizedSalt = new Uint8Array(salt.length)
   normalizedSalt.set(salt)
 
@@ -113,4 +119,5 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   }
 
   return diff === 0
+  } catch { return false }
 }

@@ -1,3 +1,4 @@
+import { DateInput } from '../../components/DateInput'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import type { FormEvent } from 'react'
@@ -23,7 +24,6 @@ import {
 import type { VmsEvent, VmsEventAdmin, VmsEventTicket } from '../../types/vms'
 import { getStoredUser } from '../../utils/auth'
 import { ImageUploader } from '../../components/ImageUploader'
-import { SkillsField } from '../../components/SkillsField'
 import { LocationDetailsComponent } from '../../components/registration/sections/personal-info-section/LocationDetailsComponent'
 import { EventRichTextEditor } from '../../components/events/EventRichTextEditor'
 import { isEventRichTextEmpty } from '../../utils/event-rich-text'
@@ -79,7 +79,7 @@ export function DashboardEventEditPage() {
   const [associatedUrls, setAssociatedUrls] = useState<{ label: string; url: string }[]>([])
   const [description, setDescription] = useState('')
   const [registrationSuccessMessage, setRegistrationSuccessMessage] = useState('')
-  const [eventSkills, setEventSkills] = useState('')
+  const [, setEventSkills] = useState('')
   const [newUrlLabel, setNewUrlLabel] = useState('')
   const [newUrlValue, setNewUrlValue] = useState('')
   const [locationData, setLocationData] = useState<RegistrationFormData>(initialRegistrationFormData)
@@ -647,7 +647,7 @@ export function DashboardEventEditPage() {
       <EventQrCard eventId={eventItem.id} eventName={eventItem.name} status={eventItem.status} />
 
       <article className="rounded-2xl border border-cyan-200/60 bg-linear-to-br from-white to-cyan-50/30 p-5 shadow-sm ring-1 ring-cyan-900/5 sm:p-6">
-        <form onSubmit={handleSave} className="grid gap-4 md:grid-cols-4">
+        <form onSubmit={handleSave} className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-4 [&>*]:min-w-0">
           <label className="space-y-1 md:col-span-2">
             <span className="text-xs font-medium text-slate-700">اسم الفعالية</span>
             <input
@@ -660,7 +660,7 @@ export function DashboardEventEditPage() {
           </label>
           <label className="space-y-1">
             <span className="text-xs font-medium text-slate-700">وقت البداية</span>
-            <input
+            <DateInput
               name="startTime"
               type="datetime-local"
               defaultValue={toDateTimeLocal(eventItem.startTime)}
@@ -669,7 +669,7 @@ export function DashboardEventEditPage() {
           </label>
           <label className="space-y-1">
             <span className="text-xs font-medium text-slate-700">وقت النهاية</span>
-            <input
+            <DateInput
               name="endTime"
               type="datetime-local"
               defaultValue={toDateTimeLocal(eventItem.endTime)}
@@ -846,15 +846,7 @@ export function DashboardEventEditPage() {
             </span>
           </div>
 
-          <div className="md:col-span-4">
-            <SkillsField
-              id="event-skills"
-              label="المهارات المرتبطة بالفعالية"
-              value={eventSkills}
-              onChange={setEventSkills}
-              placeholder="ابحث عن مهارة أو أضف مهارة جديدة"
-            />
-          </div>
+
 
           {locationType === 'physical' ? (
             <div className="md:col-span-4">

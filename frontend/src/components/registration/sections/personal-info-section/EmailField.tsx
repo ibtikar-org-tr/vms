@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   composeEmail,
   getEmailValidationMessage,
@@ -19,19 +19,7 @@ type EmailFieldProps = {
 export function EmailField({ id, label, value, onChange, required = false, readOnly = false, title }: EmailFieldProps) {
   const domainInputRef = useRef<HTMLInputElement | null>(null)
   const [hasBlurred, setHasBlurred] = useState(false)
-  const { localPart: initialLocalPart, domainPart: initialDomainPart } = useMemo(
-    () => splitEmailParts(value),
-    [value],
-  )
-
-  const [localPart, setLocalPart] = useState(initialLocalPart)
-  const [domainPart, setDomainPart] = useState(initialDomainPart)
-
-  useEffect(() => {
-    const { localPart: nextLocalPart, domainPart: nextDomainPart } = splitEmailParts(value)
-    setLocalPart(nextLocalPart)
-    setDomainPart(nextDomainPart)
-  }, [value])
+  const { localPart, domainPart } = splitEmailParts(value)
 
   const syncValue = (nextLocalPart: string, nextDomainPart: string) => {
     onChange(composeEmail(nextLocalPart, nextDomainPart))
@@ -39,8 +27,6 @@ export function EmailField({ id, label, value, onChange, required = false, readO
 
   const applyNormalizedParts = (nextLocalPart: string, nextDomainPart: string) => {
     const normalized = normalizeEmailParts(nextLocalPart, nextDomainPart)
-    setLocalPart(normalized.localPart)
-    setDomainPart(normalized.domainPart)
     syncValue(normalized.localPart, normalized.domainPart)
   }
 
@@ -50,8 +36,6 @@ export function EmailField({ id, label, value, onChange, required = false, readO
       const appendedDomain = rest.join('@')
       const nextDomainPart = `${appendedDomain}${domainPart}`
 
-      setLocalPart(rawLocal)
-      setDomainPart(nextDomainPart)
       syncValue(rawLocal, nextDomainPart)
 
       requestAnimationFrame(() => {
@@ -64,7 +48,6 @@ export function EmailField({ id, label, value, onChange, required = false, readO
       return
     }
 
-    setLocalPart(nextRawValue)
     syncValue(nextRawValue, domainPart)
   }
 
@@ -74,14 +57,11 @@ export function EmailField({ id, label, value, onChange, required = false, readO
       const nextLocalPart = pastedLocal || localPart
       const nextDomainPart = pastedDomain.replaceAll('@', '')
 
-      setLocalPart(nextLocalPart)
-      setDomainPart(nextDomainPart)
       syncValue(nextLocalPart, nextDomainPart)
       return
     }
 
     const sanitizedDomain = nextRawValue.replaceAll('@', '')
-    setDomainPart(sanitizedDomain)
     syncValue(localPart, sanitizedDomain)
   }
 

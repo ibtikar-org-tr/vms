@@ -117,7 +117,7 @@ vmsEventAnnouncementsRoute.get(
         return {
           ...item,
           email: item.email || contact?.email || null,
-          displayName: item.displayName || contact?.displayName || item.membershipNumber,
+          displayName: item.displayName || contact?.displayName || 'الاسم غير متاح',
           phoneNumber: contact?.phoneNumber || null,
           telegramUsername: contact?.telegramUsername || null,
           error: item.channel === 'telegram' ? describeTelegramFailure(item.error) : item.error,

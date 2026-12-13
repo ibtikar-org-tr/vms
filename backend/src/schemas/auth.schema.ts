@@ -3,6 +3,7 @@ import { z } from 'zod'
 export const loginSchema = z.object({
   identifier: z.string().trim().min(1),
   password: z.string().min(1),
+  otp: z.string().trim().max(30).optional(),
 })
 
 export const forgotPasswordSchema = z.object({

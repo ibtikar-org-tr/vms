@@ -7,7 +7,6 @@ import type { VmsProject, VmsProjectMember } from '../../types/vms'
 import { formatDateEnCA } from '../../utils/date-format'
 import { getStoredUser } from '../../utils/auth'
 import { priorityTone, statusBadgeClass, statusLabel } from '../../components/dashboard/project-details/helpers'
-import { SkillsField } from '../../components/SkillsField'
 
 function buildChildrenByParentId(projects: VmsProject[]): Map<string, string[]> {
   const map = new Map<string, string[]>()
@@ -72,7 +71,7 @@ export function DashboardProjectSubProjectsPage() {
 
   const [isCreating, setIsCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
-  const [projectSkills, setProjectSkills] = useState('')
+  const [, setProjectSkills] = useState('')
 
   useEffect(() => {
     if (!projectID || !user) {
@@ -114,7 +113,7 @@ export function DashboardProjectSubProjectsPage() {
     return () => {
       controller.abort()
     }
-  }, [projectID, user?.membershipNumber])
+  }, [projectID, user])
 
   const descendantRows = useMemo(() => {
     if (!projectID) {
@@ -163,7 +162,7 @@ export function DashboardProjectSubProjectsPage() {
       return false
     }
 
-    if (parentProject.owner === user.membershipNumber) {
+    if (parentProject.canManage || parentProject.owner === user.membershipNumber) {
       return true
     }
 
@@ -349,15 +348,7 @@ export function DashboardProjectSubProjectsPage() {
                   <option value="archived">مؤرشف</option>
                 </select>
               </label>
-              <div className="md:col-span-2">
-                <SkillsField
-                  id="create-sub-project-skills"
-                  label="المهارات المرتبطة بالمشروع الفرعي"
-                  value={projectSkills}
-                  onChange={setProjectSkills}
-                  placeholder="ابحث عن مهارة أو أضف مهارة جديدة"
-                />
-              </div>
+
               <div className="flex flex-col gap-2 md:col-span-2 md:flex-row md:items-center md:justify-between">
                 {createError ? <p className="text-sm text-red-600">{createError}</p> : null}
                 <button

@@ -1,3 +1,5 @@
+import { localizedFetch } from './client'
+import { arabicApiError } from '../utils/api-error-message'
 const CHATBOT_BASE_URL = (import.meta.env.VITE_CHATBOT_MS as string | undefined)?.trim()
 
 /** Base URL for the Ibtikar chatbot Worker (always under /ms/chatbot on the frontend host). */
@@ -15,7 +17,7 @@ export interface ChatbotReply {
 }
 
 export async function askIbtikarChatbot(message: string): Promise<ChatbotReply> {
-  const response = await fetch(`${CHATBOT_BASE}/chat`, {
+  const response = await localizedFetch(`${CHATBOT_BASE}/chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -24,11 +26,11 @@ export async function askIbtikarChatbot(message: string): Promise<ChatbotReply> 
   })
 
   if (!response.ok) {
-    let detail = `Chat request failed (${response.status})`
+    let detail = 'تعذّر الحصول على رد من المساعد. حاول لاحقاً.'
     try {
       const body = (await response.json()) as { error?: string }
       if (typeof body.error === 'string' && body.error.trim()) {
-        detail = body.error
+        detail = arabicApiError(body.error, detail)
       }
     } catch {
       // ignore

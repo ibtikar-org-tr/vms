@@ -12,6 +12,7 @@ import { formatDateTimeEnCA, formatTimeEnCA } from '../../../utils/date-format'
 
 function kindLabel(kind: AgendaCalendarEvent['kind']) {
   if (kind === 'task') return 'مهمة'
+  if (kind === 'volunteering') return 'فرصة تطوع'
   return 'فعالية'
 }
 
@@ -23,12 +24,7 @@ function kindIcon(kind: AgendaCalendarEvent['kind']) {
 function formatDayHeading(dateKey: string) {
   const [year, month, day] = dateKey.split('-').map(Number)
   const date = new Date(year, month - 1, day)
-  return new Intl.DateTimeFormat('ar', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(date)
+  return formatDateTimeEnCA(date).split(' ')[0]
 }
 
 interface AgendaCalendarProps {
@@ -128,7 +124,8 @@ export function AgendaCalendar({
             plugins={[dayGridPlugin, interactionPlugin]}
             initialView="dayGridMonth"
             locale={arLocale}
-            direction="rtl"
+            firstDay={1}
+            direction="ltr"
             height="auto"
             fixedWeekCount={false}
             dayMaxEvents={3}

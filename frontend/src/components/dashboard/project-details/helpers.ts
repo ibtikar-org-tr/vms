@@ -14,7 +14,7 @@ export function projectMemberRoleLabel(role: string) {
   }
 
   if (role === 'member') {
-    return 'عضو'
+    return 'متطوع'
   }
 
   return role

@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "types": ["../frontend/node_modules/vite/client"],
+    "paths": {
+      "@/*": ["../frontend/src/*"],
+      "@assets/*": ["../frontend/src/assets/*"],
+      "@components/*": ["../frontend/src/components/*"],
+      "react-router-dom": ["../frontend/node_modules/react-router-dom"],
+      "lucide-react": ["../frontend/node_modules/lucide-react"]
+    }
+  },
+  "include": ["src"]
+}

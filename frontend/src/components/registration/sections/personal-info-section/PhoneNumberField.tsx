@@ -1,117 +1,147 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { PhoneInput, defaultCountries, parseCountry } from 'react-international-phone'
-import 'react-international-phone/style.css'
-import type { CountryIso2, PhoneInputRefType } from 'react-international-phone'
-import syriaModernFlag from '@assets/flags/syria-modern.svg'
-import { normalizeToAsciiLower } from '../../../../utils/normalizeText'
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  PhoneInput,
+  defaultCountries,
+  parseCountry,
+} from "react-international-phone";
+import "react-international-phone/style.css";
+import type { CountryIso2, PhoneInputRefType } from "react-international-phone";
+import syriaModernFlag from "@assets/flags/syria-modern.svg";
+import { normalizeToAsciiLower } from "../../../../utils/normalizeText";
 
 type PhoneNumberFieldProps = {
-  value: string
-  onChange: (value: string) => void
-  required?: boolean
-}
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+};
 
-export function PhoneNumberField({ value, onChange, required = false }: PhoneNumberFieldProps) {
-  const phoneInputRef = useRef<PhoneInputRefType>(null)
-  const shellRef = useRef<HTMLDivElement>(null)
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [selectedCountry, setSelectedCountry] = useState<CountryIso2>('tr')
+export function PhoneNumberField({
+  value,
+  onChange,
+  required = false,
+}: PhoneNumberFieldProps) {
+  const userEdited = useRef(false);
+  const phoneInputRef = useRef<PhoneInputRefType>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCountry, setSelectedCountry] = useState<CountryIso2>("tr");
 
   const sourceCountries = useMemo(() => {
     return defaultCountries.map((country) => {
-      const parsed = parseCountry(country)
+      const parsed = parseCountry(country);
 
-      if (parsed.iso2 !== 'il') {
-        return country
+      if (parsed.iso2 !== "il") {
+        return country;
       }
 
-      const next = [...country] as typeof country
-      next[0] = 'Occupied Palestine'
-      return next
-    })
-  }, [])
+      const next = [...country] as typeof country;
+      next[0] = "Occupied Palestine";
+      return next;
+    });
+  }, []);
 
-  const countries = useMemo(() => sourceCountries.map((country) => parseCountry(country)), [sourceCountries])
-  const customFlags = useMemo(() => [{ iso2: 'sy' as CountryIso2, src: syriaModernFlag }], [])
+  const countries = useMemo(
+    () => sourceCountries.map((country) => parseCountry(country)),
+    [sourceCountries],
+  );
+  const customFlags = useMemo(
+    () => [{ iso2: "sy" as CountryIso2, src: syriaModernFlag }],
+    [],
+  );
 
   const arabicCountryNames = useMemo(() => {
-    const map = new Map<CountryIso2, string>()
+    const map = new Map<CountryIso2, string>();
     const displayNames =
-      typeof Intl !== 'undefined' && 'DisplayNames' in Intl
-        ? new Intl.DisplayNames(['ar'], { type: 'region' })
-        : null
+      typeof Intl !== "undefined" && "DisplayNames" in Intl
+        ? new Intl.DisplayNames(["ar"], { type: "region" })
+        : null;
 
     countries.forEach((country) => {
-      const regionCode = country.iso2.toUpperCase()
-      const localizedName = displayNames?.of(regionCode)
+      const regionCode = country.iso2.toUpperCase();
+      const localizedName = displayNames?.of(regionCode);
 
-      if (country.iso2 === 'il') {
-        map.set(country.iso2, 'فلسطين المحتلة')
-        return
+      if (country.iso2 === "il") {
+        map.set(country.iso2, "فلسطين المحتلة");
+        return;
       }
 
-      map.set(country.iso2, localizedName && localizedName !== regionCode ? localizedName : country.name)
-    })
+      map.set(
+        country.iso2,
+        localizedName && localizedName !== regionCode
+          ? localizedName
+          : country.name,
+      );
+    });
 
-    return map
-  }, [countries])
+    return map;
+  }, [countries]);
 
   const filteredCountries = useMemo(() => {
-    const rawQuery = searchQuery.trim()
-    if (!rawQuery) return countries
+    const rawQuery = searchQuery.trim();
+    if (!rawQuery) return countries;
 
-    const queryLower = rawQuery.toLowerCase()
-    const normalizedQuery = normalizeToAsciiLower(rawQuery)
-    const isoQuery = normalizedQuery.replace(/[^a-z]/g, '')
+    const queryLower = rawQuery.toLowerCase();
+    const normalizedQuery = normalizeToAsciiLower(rawQuery);
+    const isoQuery = normalizedQuery.replace(/[^a-z]/g, "");
 
     return countries.filter((country) => {
-      const arabicName = (arabicCountryNames.get(country.iso2) ?? '').toLowerCase()
-      const iso2 = country.iso2.toLowerCase()
-      const countryNameNormalized = normalizeToAsciiLower(country.name)
+      const arabicName = (
+        arabicCountryNames.get(country.iso2) ?? ""
+      ).toLowerCase();
+      const iso2 = country.iso2.toLowerCase();
+      const countryNameNormalized = normalizeToAsciiLower(country.name);
 
       return (
         arabicName.includes(queryLower) ||
         countryNameNormalized.includes(normalizedQuery) ||
         (isoQuery.length > 0 && iso2.includes(isoQuery)) ||
-        country.dialCode.includes(rawQuery.replace('+', ''))
-      )
-    })
-  }, [arabicCountryNames, countries, searchQuery])
+        country.dialCode.includes(rawQuery.replace("+", ""))
+      );
+    });
+  }, [arabicCountryNames, countries, searchQuery]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (!shellRef.current?.contains(event.target as Node)) {
-        setIsDropdownOpen(false)
+        setIsDropdownOpen(false);
       }
-    }
+    };
 
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const toFlagEmoji = (iso2: string) => {
     const codePoints = iso2
       .toUpperCase()
-      .split('')
-      .map((char) => 127397 + char.charCodeAt(0))
+      .split("")
+      .map((char) => 127397 + char.charCodeAt(0));
 
-    return String.fromCodePoint(...codePoints)
-  }
+    return String.fromCodePoint(...codePoints);
+  };
 
   const handleCountrySelect = (countryIso2: CountryIso2) => {
-    phoneInputRef.current?.setCountry(countryIso2)
-    setSelectedCountry(countryIso2)
-    setIsDropdownOpen(false)
-    setSearchQuery('')
-  }
+    userEdited.current = true;
+    phoneInputRef.current?.setCountry(countryIso2);
+    setSelectedCountry(countryIso2);
+    setIsDropdownOpen(false);
+    setSearchQuery("");
+  };
 
   return (
     <div className="min-w-0 md:col-span-2">
-      <label htmlFor="phone-number" className="flex flex-col gap-2 text-sm font-medium text-slate-700">
+      <label
+        htmlFor="phone-number"
+        className="flex flex-col gap-2 text-sm font-medium text-slate-700"
+      >
         <span>
           رقم الهاتف
-          {required && <span className="mr-1 font-bold text-red-600" aria-hidden="true">*</span>}
+          {required && (
+            <span className="mr-1 font-bold text-red-600" aria-hidden="true">
+              *
+            </span>
+          )}
         </span>
         {required && (
           <input
@@ -123,7 +153,14 @@ export function PhoneNumberField({ value, onChange, required = false }: PhoneNum
             className="sr-only"
           />
         )}
-        <div ref={shellRef} dir="ltr" className="phone-input-shell relative min-w-0">
+        <div
+          ref={shellRef}
+          onChangeCapture={() => {
+            userEdited.current = true;
+          }}
+          dir="ltr"
+          className="phone-input-shell relative min-w-0"
+        >
           <PhoneInput
             ref={phoneInputRef}
             defaultCountry="tr"
@@ -131,15 +168,20 @@ export function PhoneNumberField({ value, onChange, required = false }: PhoneNum
             flags={customFlags}
             value={value}
             onChange={(phone, meta) => {
-              onChange(phone)
-              setSelectedCountry(meta.country.iso2)
+              // The library emits a dial code on mount. Opening the editor must not alter saved data.
+              const normalized =
+                phone.replace(/\D/g, "") === meta.country.dialCode ? "" : phone;
+              if (userEdited.current && normalized !== value)
+                onChange(normalized);
+              setSelectedCountry(meta.country.iso2);
             }}
             inputProps={{
-              id: 'phone-number',
-              className: 'w-full',
+              id: "phone-number",
+              className: "w-full",
             }}
             countrySelectorStyleProps={{
-              buttonClassName: 'pointer-events-none border-0 bg-white shadow-none',
+              buttonClassName:
+                "pointer-events-none border-0 bg-white shadow-none",
             }}
           />
 
@@ -165,9 +207,10 @@ export function PhoneNumberField({ value, onChange, required = false }: PhoneNum
 
               <ul className="max-h-64 overflow-y-auto py-1">
                 {filteredCountries.map((country) => {
-                  const isSelected = country.iso2 === selectedCountry
-                  const arabicName = arabicCountryNames.get(country.iso2) ?? country.name
-                  const isSyria = country.iso2 === 'sy'
+                  const isSelected = country.iso2 === selectedCountry;
+                  const arabicName =
+                    arabicCountryNames.get(country.iso2) ?? country.name;
+                  const isSyria = country.iso2 === "sy";
 
                   return (
                     <li key={country.iso2}>
@@ -175,25 +218,37 @@ export function PhoneNumberField({ value, onChange, required = false }: PhoneNum
                         type="button"
                         onClick={() => handleCountrySelect(country.iso2)}
                         className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition hover:bg-slate-50 ${
-                          isSelected ? 'bg-teal-50 text-teal-700' : 'text-slate-700'
+                          isSelected
+                            ? "bg-teal-50 text-teal-700"
+                            : "text-slate-700"
                         }`}
                       >
                         {isSyria ? (
-                          <img src={syriaModernFlag} alt="" className="h-4.5 w-4.5 rounded-sm object-cover" />
+                          <img
+                            src={syriaModernFlag}
+                            alt=""
+                            className="h-4.5 w-4.5 rounded-sm object-cover"
+                          />
                         ) : (
-                          <span className="text-base leading-none">{toFlagEmoji(country.iso2)}</span>
+                          <span className="text-base leading-none">
+                            {toFlagEmoji(country.iso2)}
+                          </span>
                         )}
                         <span dir="rtl" className="flex-1 truncate text-right">
                           {arabicName}
                         </span>
-                        <span className="text-xs text-slate-500">+{country.dialCode}</span>
+                        <span className="text-xs text-slate-500">
+                          +{country.dialCode}
+                        </span>
                       </button>
                     </li>
-                  )
+                  );
                 })}
 
                 {filteredCountries.length === 0 && (
-                  <li className="px-3 py-3 text-sm text-slate-500">لا توجد نتائج</li>
+                  <li className="px-3 py-3 text-sm text-slate-500">
+                    لا توجد نتائج
+                  </li>
                 )}
               </ul>
             </div>
@@ -256,5 +311,5 @@ export function PhoneNumberField({ value, onChange, required = false }: PhoneNum
         }
       `}</style>
     </div>
-  )
+  );
 }

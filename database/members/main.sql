@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS user_skills (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     type TEXT NOT NULL CHECK (type IN ('skill', 'interest')),
-    PRIMARY KEY (membership_number, skill_id)
+    PRIMARY KEY (membership_number, skill_id, type)
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_skills_membership_number ON user_skills(membership_number);
@@ -85,3 +85,29 @@ CREATE TRIGGER IF NOT EXISTS update_user_skills_updated_at AFTER UPDATE ON user_
 BEGIN
     UPDATE user_skills SET updated_at = datetime('now') WHERE membership_number = NEW.membership_number AND skill_id = NEW.skill_id;
 END;
+
+-- Local account deletion and anonymous historical totals.
+CREATE TABLE IF NOT EXISTS account_deletion_jobs (
+ membership_number TEXT PRIMARY KEY,
+ state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','completed')),
+ requested_at TEXT NOT NULL DEFAULT (datetime('now')),
+ completed_at TEXT
+);
+CREATE TRIGGER IF NOT EXISTS prevent_retired_membership_reuse BEFORE INSERT ON users
+WHEN EXISTS(SELECT 1 FROM account_deletion_jobs WHERE membership_number=NEW.membership_number)
+BEGIN SELECT RAISE(ABORT,'membership_number_retired'); END;
+
+-- Aggregate sequence metadata; no deleted member IDs are retained here.
+CREATE TABLE IF NOT EXISTS membership_sequence_watermarks (
+ prefix TEXT PRIMARY KEY,
+ last_sequence INTEGER NOT NULL CHECK(last_sequence>=0)
+);
+CREATE TRIGGER IF NOT EXISTS prevent_membership_sequence_reuse BEFORE INSERT ON users
+WHEN EXISTS(
+ SELECT 1 FROM membership_sequence_watermarks s
+ WHERE substr(NEW.membership_number,1,length(s.prefix))=s.prefix
+ AND length(NEW.membership_number)>length(s.prefix)
+ AND substr(NEW.membership_number,length(s.prefix)+1) NOT GLOB '*[^0-9]*'
+ AND CAST(substr(NEW.membership_number,length(s.prefix)+1) AS INTEGER)<=s.last_sequence
+)
+BEGIN SELECT RAISE(ABORT,'membership_number_retired'); END;

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from "react-router-dom";
 import {
   FiCalendar,
   FiFileText,
@@ -10,49 +10,54 @@ import {
   FiSettings,
   FiUsers,
   FiZap,
-} from 'react-icons/fi'
-import type { ReactNode } from 'react'
-import type { VmsProject, VmsProjectMember } from '../../../types/vms'
-import { memberAvatarTone, memberInitials, statusBadgeClass, statusLabel } from './helpers'
+} from "react-icons/fi";
+import type { ReactNode } from "react";
+import type { VmsProject, VmsProjectMember } from "../../../types/vms";
+import {
+  memberAvatarTone,
+  memberInitials,
+  statusBadgeClass,
+  statusLabel,
+} from "./helpers";
 
 const toolbarBtn =
-  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50'
+  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50";
 const toolbarBtnPrimary =
-  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-slate-950 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-800'
+  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-slate-950 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-800";
 const toolbarBtnCyan =
-  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cyan-200 bg-cyan-50 px-3 text-xs font-semibold text-cyan-800 transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-60'
+  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cyan-200 bg-cyan-50 px-3 text-xs font-semibold text-cyan-800 transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-60";
 const toolbarBtnDanger =
-  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700 transition hover:bg-red-100'
-const toolbarIcon = 'h-3.5 w-3.5 shrink-0 opacity-80'
+  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700 transition hover:bg-red-100";
+const toolbarIcon = "h-3.5 w-3.5 shrink-0 opacity-80";
 
 interface ProjectHeaderProps {
-  project: VmsProject
-  parentProjectName: string | null
-  ownerDisplayName: string | null
-  ownerFallbackName: string
-  memberCount: number
-  projectMembers: VmsProjectMember[]
-  previewMembers: VmsProjectMember[]
-  hiddenMembersCount: number
-  canCreateTask: boolean
-  canManageProject: boolean
-  onOpenAddTask: () => void
-  onOpenAiAddTask?: () => void
-  eventsPath: string
-  clubsPath: string
-  positionsPath: string
-  notesPath: string
-  onOpenMembers: () => void
-  onOpenProjectSettings: () => void
-  subProjectsPath: string
-  showTelegramInvite?: boolean
-  isSendingTelegramInvite?: boolean
-  onSendTelegramInvite?: () => void
-  telegramInviteFeedback?: string | null
-  telegramInviteFeedbackIsError?: boolean
-  canLeaveProject?: boolean
-  onLeaveProject?: () => void
-  children?: ReactNode
+  project: VmsProject;
+  parentProjectName: string | null;
+  ownerDisplayName: string | null;
+  ownerFallbackName: string;
+  memberCount: number;
+  projectMembers: VmsProjectMember[];
+  previewMembers: VmsProjectMember[];
+  hiddenMembersCount: number;
+  canCreateTask: boolean;
+  canManageProject: boolean;
+  onOpenAddTask: () => void;
+  onOpenAiAddTask?: () => void;
+  eventsPath: string;
+  clubsPath: string;
+  positionsPath: string;
+  notesPath: string;
+  onOpenMembers: () => void;
+  onOpenProjectSettings: () => void;
+  subProjectsPath: string;
+  showTelegramInvite?: boolean;
+  isSendingTelegramInvite?: boolean;
+  onSendTelegramInvite?: () => void;
+  telegramInviteFeedback?: string | null;
+  telegramInviteFeedbackIsError?: boolean;
+  canLeaveProject?: boolean;
+  onLeaveProject?: () => void;
+  children?: ReactNode;
 }
 
 export function ProjectHeader({
@@ -91,21 +96,29 @@ export function ProjectHeader({
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${statusBadgeClass(project.status)}`}>
+                <span
+                  className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${statusBadgeClass(project.status)}`}
+                >
                   {statusLabel(project.status)}
                 </span>
                 <span className="inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white/90">
-                  {project.parentProjectId ? `مشروع فرعي • ${parentProjectName ?? project.parentProjectId}` : 'مشروع رئيسي'}
+                  {project.parentProjectId
+                    ? `مشروع فرعي • ${parentProjectName ?? project.parentProjectId}`
+                    : "مشروع رئيسي"}
                 </span>
                 <span className="inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white/90">
                   {memberCount} عضو
                 </span>
               </div>
               <div>
-                <p className="text-xs font-medium uppercase tracking-[0.24em] text-cyan-100/80">لوحة المشروع</p>
-                <h2 className="mt-1.5 text-xl font-semibold text-white sm:text-2xl">{project.name}</h2>
+                <p className="text-xs font-medium uppercase tracking-[0.24em] text-cyan-100/80">
+                  لوحة المشروع
+                </p>
+                <h2 className="mt-1.5 text-xl font-semibold text-white sm:text-2xl">
+                  {project.name}
+                </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-5 text-slate-200">
-                  {project.description ?? 'لا يوجد وصف للمشروع حالياً.'}
+                  {project.description ?? "لا يوجد وصف للمشروع حالياً."}
                 </p>
               </div>
             </div>
@@ -118,12 +131,18 @@ export function ProjectHeader({
               </Link>
               <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 backdrop-blur-sm">
                 <p className="text-xs text-cyan-100/80">المسؤول</p>
-                <p className="mt-1 text-sm font-semibold text-white">{ownerDisplayName ?? ownerFallbackName}</p>
+                <p className="mt-1 text-sm font-semibold text-white">
+                  {ownerDisplayName ?? ownerFallbackName}
+                </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <p className="text-xs text-slate-200">
-                    {project.telegramGroupId ? 'مجموعة تلغرام مرتبطة' : 'لا توجد مجموعة تلغرام'}
+                    {project.telegramGroupId
+                      ? "مجموعة تلغرام مرتبطة"
+                      : "لا توجد مجموعة تلغرام"}
                   </p>
-                  {showTelegramInvite && onSendTelegramInvite && project.telegramGroupId ? (
+                  {showTelegramInvite &&
+                  onSendTelegramInvite &&
+                  project.telegramGroupId ? (
                     <button
                       type="button"
                       onClick={onSendTelegramInvite}
@@ -131,14 +150,19 @@ export function ProjectHeader({
                       title="إرسال دعوة مجموعة التلغرام عبر البوت"
                       className="inline-flex items-center gap-1 rounded-lg border border-cyan-300/40 bg-cyan-500/20 px-2 py-0.5 text-[11px] font-semibold text-cyan-50 transition hover:bg-cyan-500/30 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      <FiSend className="h-3 w-3 shrink-0 opacity-90" aria-hidden />
-                      {isSendingTelegramInvite ? 'جار الإرسال...' : 'دعوة تلغرام'}
+                      <FiSend
+                        className="h-3 w-3 shrink-0 opacity-90"
+                        aria-hidden
+                      />
+                      {isSendingTelegramInvite
+                        ? "جار الإرسال..."
+                        : "دعوة تلغرام"}
                     </button>
                   ) : null}
                 </div>
                 {telegramInviteFeedback ? (
                   <p
-                    className={`mt-2 text-[11px] leading-4 ${telegramInviteFeedbackIsError ? 'text-red-300' : 'text-emerald-300'}`}
+                    className={`mt-2 text-[11px] leading-4 ${telegramInviteFeedbackIsError ? "text-red-300" : "text-emerald-300"}`}
                     title={telegramInviteFeedback}
                   >
                     {telegramInviteFeedback}
@@ -150,17 +174,25 @@ export function ProjectHeader({
         </div>
       </header>
 
-      <div className="rounded-3xl border border-slate-200/70 bg-[radial-gradient(circle_at_top,_#f8fafc,_#eef2ff_55%,_#e2e8f0)] p-4 shadow-sm sm:p-5">
+      <div className="rounded-3xl border border-[#dce2dd] bg-[#eef0ed] p-4 shadow-sm sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/70 bg-white/85 p-2 backdrop-blur-sm">
           <div className="flex flex-wrap items-center gap-2">
             {canCreateTask ? (
               <>
-                <button type="button" onClick={onOpenAddTask} className={toolbarBtnPrimary}>
+                <button
+                  type="button"
+                  onClick={onOpenAddTask}
+                  className={toolbarBtnPrimary}
+                >
                   <FiPlus className={toolbarIcon} aria-hidden />
                   إضافة مهمة
                 </button>
                 {onOpenAiAddTask ? (
-                  <button type="button" onClick={onOpenAiAddTask} className={toolbarBtnCyan}>
+                  <button
+                    type="button"
+                    onClick={onOpenAiAddTask}
+                    className={toolbarBtnCyan}
+                  >
                     <FiZap className={toolbarIcon} aria-hidden />
                     إنشاء بالذكاء الاصطناعي
                   </button>
@@ -199,7 +231,10 @@ export function ProjectHeader({
                     key={`member-preview-${member.projectId}-${member.membershipNumber}`}
                     className={`inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[10px] font-semibold shadow-sm sm:h-6 sm:w-6 sm:border ${memberAvatarTone(member.membershipNumber)}`}
                   >
-                    {memberInitials(member.displayName, member.membershipNumber)}
+                    {memberInitials(
+                      member.displayName,
+                      member.membershipNumber,
+                    )}
                   </span>
                 ))}
                 {hiddenMembersCount > 0 ? (
@@ -233,9 +268,10 @@ export function ProjectHeader({
                 onClick={onOpenProjectSettings}
                 aria-label="إعدادات المشروع"
                 title="إعدادات المشروع"
-                className={`${toolbarBtn} w-9 justify-center px-0`}
+                className={toolbarBtn}
               >
                 <FiSettings className={toolbarIcon} />
+                <span>إعدادات المشروع</span>
               </button>
             ) : null}
           </div>
@@ -244,5 +280,5 @@ export function ProjectHeader({
         {children}
       </div>
     </>
-  )
+  );
 }

@@ -42,7 +42,7 @@ async function enrichClubMembersWithDisplayNames(
 
   return members.map((member) => ({
     ...member,
-    displayName: displayNameMap.get(member.membershipNumber) ?? member.displayName ?? member.membershipNumber,
+    displayName: displayNameMap.get(member.membershipNumber) || 'الاسم غير متاح',
   }))
 }
 

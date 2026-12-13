@@ -4,7 +4,6 @@ import type { FormEvent } from 'react'
 import { createClub, fetchClubs, fetchProjectById, fetchProjectMembers } from '../../api/vms'
 import type { VmsClub, VmsProject, VmsProjectMember } from '../../types/vms'
 import { getStoredUser } from '../../utils/auth'
-import { SkillsField } from '../../components/SkillsField'
 
 const VISIBILITY_LABEL: Record<string, string> = {
   public: 'عام',
@@ -34,7 +33,7 @@ export function DashboardProjectClubsPage() {
   const [isCreating, setIsCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const [isCreateClubOpen, setIsCreateClubOpen] = useState(false)
-  const [clubSkills, setClubSkills] = useState('')
+  const [, setClubSkills] = useState('')
 
   useEffect(() => {
     if (!projectID) {
@@ -92,7 +91,7 @@ export function DashboardProjectClubsPage() {
     }
 
     const membershipNumber = user.membershipNumber
-    return project.owner === membershipNumber || managerMembershipNumbers.has(membershipNumber)
+    return project.canManage === true || project.owner === membershipNumber || managerMembershipNumbers.has(membershipNumber)
   }, [project, managerMembershipNumbers, user])
 
   useEffect(() => {
@@ -223,15 +222,7 @@ export function DashboardProjectClubsPage() {
               required
             />
           </label>
-          <div className="md:col-span-5">
-            <SkillsField
-              id="create-club-skills"
-              label="المهارات المرتبطة بالنادي"
-              value={clubSkills}
-              onChange={setClubSkills}
-              placeholder="ابحث عن مهارة أو أضف مهارة جديدة"
-            />
-          </div>
+
           <button
             type="submit"
             disabled={isCreating}

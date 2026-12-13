@@ -35,12 +35,12 @@ export function DashboardIntegrationsPage() {
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-      <div className="flex items-start gap-3">
+      <div className="workspace-section-heading flex items-start gap-3">
         <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700">
           <Puzzle className="h-5 w-5" aria-hidden />
         </span>
         <div>
-          <h2 className="text-lg font-semibold text-slate-900 sm:text-xl">التكاملات</h2>
+          <h1 className="workspace-section-title">التكاملات</h1>
           <p className="mt-1 text-sm text-slate-500">
             التطبيقات المرتبطة بمنصة الأعضاء. اضغط للفتح مع تسجيل الدخول التلقائي.
           </p>

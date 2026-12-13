@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
 import Placeholder from '@tiptap/extension-placeholder'
 import Collaboration from '@tiptap/extension-collaboration'
-import CollaborationCursor from '@tiptap/extension-collaboration-cursor'
+import CollaborationCursor from '@tiptap/extension-collaboration-caret'
 import type * as awarenessProtocol from 'y-protocols/awareness'
 import type * as Y from 'yjs'
 import { plainTextToHtml, xmlFragmentToPlainText } from '../../../utils/yjs-rich-text'
@@ -15,7 +15,7 @@ import { NoteAiInlineDiff, type NoteAiProposal } from './NoteAiInlineDiff'
 import { NoteDownloadControl } from './NoteDownloadControl'
 import type { DiffHunkDecision } from './note-ai-diff'
 import { NoteFontSize } from './note-font-size'
-import { NoteHtmlCodeEditor } from './NoteHtmlCodeEditor'
+const NoteHtmlCodeEditor = lazy(() => import('./NoteHtmlCodeEditor').then(module => ({ default: module.NoteHtmlCodeEditor })))
 import { NoteOnlineUsers, type ResolvedOnlineUser } from './NoteOnlineUsers'
 import { NoteTextDirection } from './note-text-direction'
 import { createNoteMemberMention } from './note-member-mention'
@@ -89,9 +89,11 @@ export function CollaborativeNoteEditor({
   const [aiProposal, setAiProposal] = useState<NoteAiProposal | null>(null)
   const [aiDecisions, setAiDecisions] = useState<Record<string, DiffHunkDecision>>({})
 
-  mentionableMembersRef.current = mentionableMembers
+  useEffect(() => { mentionableMembersRef.current = mentionableMembers }, [mentionableMembers])
 
   const memberMentionExtension = useMemo(
+    // The callback is retained by the editor and invoked during user interaction, never during render.
+    // eslint-disable-next-line react-hooks/refs
     () => createNoteMemberMention(() => mentionableMembersRef.current),
     [],
   )
@@ -108,7 +110,9 @@ export function CollaborativeNoteEditor({
       extensions: isCollaborative
         ? [
             StarterKit.configure({
-              history: false,
+              undoRedo: false,
+              link: false,
+              underline: false,
             }),
             Underline,
             NoteFontSize,
@@ -131,7 +135,7 @@ export function CollaborativeNoteEditor({
             }),
           ]
         : [
-            StarterKit,
+            StarterKit.configure({ underline: false }),
             Underline,
             NoteFontSize,
             NoteTextDirection,
@@ -168,7 +172,7 @@ export function CollaborativeNoteEditor({
   useEffect(() => {
     // Never seed from SQL until Yjs sync finished — otherwise we insert REST HTML into an
     // empty local doc, then merge the real room state and permanently duplicate content (2^n).
-    if (!editor || !yDoc || readOnly || !isSynced || hasSeededRef.current) {
+    if (!editor || editor.isDestroyed || !yDoc || readOnly || !isSynced || hasSeededRef.current) {
       return
     }
 
@@ -184,29 +188,29 @@ export function CollaborativeNoteEditor({
       return
     }
 
-    editor.commands.setContent(plainTextToHtml(initialContent), false)
+    editor.commands.setContent(plainTextToHtml(initialContent), { emitUpdate: false })
     hasSeededRef.current = true
   }, [editor, initialContent, isSynced, readOnly, yDoc])
 
   useEffect(() => {
-    if (!editor) {
+    if (!editor || editor.isDestroyed) {
       return
     }
 
     // Avoid remote caret churn into the HTML textarea while the user is editing source.
-    editor.setEditable(canEdit && viewMode === 'visual')
+    editor.setEditable(canEdit && viewMode === 'visual', false)
   }, [canEdit, editor, viewMode])
 
   useEffect(() => {
-    if (!editor || !readOnly) {
+    if (!editor || editor.isDestroyed || !readOnly) {
       return
     }
 
-    editor.commands.setContent(staticContent, false)
+    editor.commands.setContent(staticContent, { emitUpdate: false })
   }, [editor, readOnly, staticContent])
 
   useEffect(() => {
-    if (!editor || !awareness || readOnly) {
+    if (!editor || editor.isDestroyed || !awareness || readOnly) {
       return
     }
 
@@ -227,7 +231,7 @@ export function CollaborativeNoteEditor({
 
   // Keep the HTML pane in sync with collaborative visual edits until the user edits the source.
   useEffect(() => {
-    if (!editor || viewMode !== 'html' || htmlDirtyRef.current) {
+    if (!editor || editor.isDestroyed || viewMode !== 'html' || htmlDirtyRef.current) {
       return
     }
 
@@ -274,7 +278,7 @@ export function CollaborativeNoteEditor({
     }
 
     // Apply HTML → visual (and into Yjs when collaborative).
-    if (!editor) {
+    if (!editor || editor.isDestroyed) {
       setViewMode('visual')
       return
     }
@@ -287,7 +291,7 @@ export function CollaborativeNoteEditor({
 
     try {
       const normalized = normalizeNoteHtmlInput(htmlSource)
-      const applied = editor.commands.setContent(normalized, true)
+      const applied = editor.commands.setContent(normalized, { emitUpdate: true })
 
       if (!applied) {
         setHtmlApplyError('تعذر تطبيق HTML. تحقق من صحة الوسوم ثم حاول مرة أخرى.')
@@ -312,14 +316,14 @@ export function CollaborativeNoteEditor({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#e6e6e6] bg-white shadow-[rgba(0,0,0,0.01)_0_0.175px_1.041px,rgba(0,0,0,0.02)_0_0.8px_2.925px,rgba(0,0,0,0.027)_0_2.025px_7.847px,rgba(0,0,0,0.04)_0_4px_18px]">
       <style>{`
-        .note-rich-text .collaboration-cursor__caret {
+        .note-rich-text .collaboration-carets__caret {
           position: relative;
           margin-inline: -1px;
           border-inline-start-width: 2px;
           border-inline-start-style: solid;
           pointer-events: none;
         }
-        .note-rich-text .collaboration-cursor__label {
+        .note-rich-text .collaboration-carets__label {
           position: absolute;
           top: -1.35em;
           inset-inline-start: -1px;
@@ -483,12 +487,12 @@ export function CollaborativeNoteEditor({
               })
             }}
             onApply={(content) => {
-              if (!editor || !canEdit) {
+              if (!editor || editor.isDestroyed || !canEdit) {
                 return
               }
 
               const normalized = normalizeNoteHtmlInput(content)
-              editor.commands.setContent(normalized, true)
+              editor.commands.setContent(normalized, { emitUpdate: true })
               htmlDirtyRef.current = false
               setHtmlSource(formatNoteHtmlForEditing(editor.getHTML()))
               setHtmlApplyError(null)
@@ -518,7 +522,7 @@ export function CollaborativeNoteEditor({
               }`}
             >
               {viewMode === 'html' ? (
-                <NoteHtmlCodeEditor
+                <Suspense fallback={<p role="status">جارٍ تحميل محرر المصدر…</p>}><NoteHtmlCodeEditor
                   value={htmlSource}
                   readOnly={readOnly || !canEdit}
                   onChange={(nextValue) => {
@@ -526,7 +530,7 @@ export function CollaborativeNoteEditor({
                     setHtmlApplyError(null)
                     setHtmlSource(nextValue)
                   }}
-                />
+                /></Suspense>
               ) : (
                 <EditorContent editor={editor} className="min-h-full" />
               )}

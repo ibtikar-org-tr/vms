@@ -58,7 +58,7 @@ vmsProjectNotesRoute.get('/project-notes', async (c) => {
     return c.json({
       notes: notes.map((note) => ({
         ...note,
-        createdByDisplayName: displayNameMap.get(note.createdBy) ?? note.createdBy,
+        createdByDisplayName: displayNameMap.get(note.createdBy) || 'الاسم غير متاح',
       })),
     })
   } catch (error) {
@@ -91,7 +91,7 @@ vmsProjectNotesRoute.get('/project-notes/:id', zValidator('param', projectNotePa
     return c.json({
       note: {
         ...note,
-        createdByDisplayName: displayNameMap.get(note.createdBy) ?? note.createdBy,
+        createdByDisplayName: displayNameMap.get(note.createdBy) || 'الاسم غير متاح',
         canEdit: access.canEdit,
       },
     })
@@ -290,7 +290,7 @@ export async function handleProjectNoteWebSocket(
   }
 
   const displayNameMap = await getUserDisplayNamesByMembershipNumbers(env.MEMBERS_DB, [payload.sub])
-  const displayName = displayNameMap.get(payload.sub) ?? payload.sub
+  const displayName = displayNameMap.get(payload.sub) || 'الاسم غير متاح'
 
   if (!env.PROJECT_NOTE_ROOM) {
     return new Response('Project note room binding is not configured.', { status: 500 })

@@ -1,0 +1,12 @@
+node_modules/
+www/
+artifacts/
+android/.gradle/
+android/local.properties
+android/**/build/
+ios/App/Pods/
+ios/App/build/
+.env.local
+android/app/google-services.json
+*.p8
+*service-account*.json

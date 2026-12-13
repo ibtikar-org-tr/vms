@@ -1,4 +1,5 @@
 export interface VmsProject {
+  canManage?: boolean
   id: string
   createdAt: string
   updatedAt: string
@@ -13,6 +14,7 @@ export interface VmsProject {
 }
 
 export interface VmsTask {
+  completionReport?:{membership_number:string;minutes:number;note:string;status:string;review_note:string;reviewed_at:string|null}|null
   id: string
   createdAt: string
   updatedAt: string
@@ -225,6 +227,8 @@ export interface VmsPositionApplication {
 }
 
 export interface VmsPosition {
+  canManage?: boolean
+  dates?:string[]
   id: string
   createdAt: string
   updatedAt: string
@@ -326,6 +330,9 @@ export interface AssemblyAnnouncement {
   imageUrl?: string | null
   sendEmail: boolean
   sendTelegram: boolean
+  sendInApp?: boolean
+  inAppSent?: number
+  inAppDelivered?: boolean
   status: 'queued' | 'sending' | 'sent' | 'partial' | 'failed'
   emailSent: number
   emailFailed: number

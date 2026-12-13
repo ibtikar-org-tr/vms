@@ -20,7 +20,7 @@ function formatExpiryDate(exp: number): string {
   const parts = formatter.formatToParts(date)
   const getPart = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? ''
 
-  return `${getPart('year')}-${getPart('month')}-${getPart('day')}, ${getPart('hour')}:${getPart('minute')} (GMT+3)`
+  return `${getPart('day')}/${getPart('month')}/${getPart('year')} ${getPart('hour')}:${getPart('minute')} (GMT+3)`
 }
 
 function formatTimeLeft(exp: number): string {

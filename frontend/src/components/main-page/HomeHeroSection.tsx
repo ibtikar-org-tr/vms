@@ -22,39 +22,42 @@ function VolunteersCardFallback() {
 
 export function HomeHeroSection() {
   return (
-    <div className="space-y-4 sm:space-y-6 md:flex md:h-full md:flex-col md:justify-between md:space-y-0">
-      <div className="my-12 space-y-4 sm:my-0 sm:space-y-6">
-        <p className="inline-block rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700 sm:px-4 sm:text-sm">
-          #جيلٌ_يبتكر
-        </p>
-        <h1 className="text-2xl font-black leading-tight tracking-tight text-slate-900 sm:text-4xl md:text-5xl">
-          منصّة أعضاء تجمّع إبتكار
-        </h1>
-        <Link
-          to="/signup"
-          className="inline-flex w-full items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-slate-700 sm:w-auto sm:px-6 sm:py-3 sm:text-base"
-        >
-          نموذج الانتساب لتجمّع إبتكار
-        </Link>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+    <div className="grid min-w-0 gap-5">
+      <div className="brand-feature rounded-[1.4rem] p-6 sm:p-9">
+        <div className="brand-feature-content space-y-5">
+          <img src="/logo-ivory.svg" alt="" className="size-12 rounded-xl" />
+          <p className="text-sm font-semibold text-[#f0d29a]">
+            #جيلٌ_يبتكر
+          </p>
+          <h1 className="text-3xl font-extrabold leading-tight text-white sm:text-4xl lg:text-5xl">
+            منصّة أعضاء تجمّع إبتكار
+          </h1>
           <Link
-            to="/login"
-            className="inline-flex w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:-translate-y-0.5 hover:border-slate-400 sm:w-auto sm:px-6 sm:py-3 sm:text-base"
+            to="/signup"
+            className="inline-flex w-full items-center justify-center rounded-xl bg-[#f0d29a] px-5 py-2.5 text-sm font-bold text-[#183a33] transition-colors hover:bg-[#f9e4bd] sm:w-auto sm:px-6 sm:py-3 sm:text-base"
           >
-            تسجيل الدخول
+            نموذج الانتساب لتجمّع إبتكار
           </Link>
-          <Link
-            to="/iforgot"
-            className="inline-flex w-full items-center justify-center rounded-xl px-1 py-2.5 text-sm font-semibold text-slate-600 underline-offset-4 transition hover:text-slate-900 hover:underline sm:w-auto sm:py-3 sm:text-base"
-          >
-            نسيت معلوماتي
-          </Link>
-          <Link
-            to="/telegram-bot"
-            className="inline-flex w-full items-center justify-center rounded-xl px-1 py-2.5 text-sm font-semibold text-slate-600 underline-offset-4 transition hover:text-slate-900 hover:underline sm:w-auto sm:py-3 sm:text-base"
-          >
-            تفعيل بوت تيليغرام
-          </Link>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            <Link
+              to="/login"
+              className="inline-flex w-full items-center justify-center rounded-xl border border-white/35 bg-white/8 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/18 sm:w-auto sm:px-6 sm:py-3 sm:text-base"
+            >
+              تسجيل الدخول
+            </Link>
+            <Link
+              to="/iforgot"
+              className="inline-flex w-full items-center justify-center rounded-xl px-1 py-2.5 text-sm font-semibold text-[#dfede5] underline-offset-4 hover:text-white hover:underline sm:w-auto sm:py-3 sm:text-base"
+            >
+              نسيت معلوماتي
+            </Link>
+            <Link
+              to="/telegram-bot"
+              className="inline-flex w-full items-center justify-center rounded-xl px-1 py-2.5 text-sm font-semibold text-[#dfede5] underline-offset-4 hover:text-white hover:underline sm:w-auto sm:py-3 sm:text-base"
+            >
+              تفعيل بوت تيليغرام
+            </Link>
+          </div>
         </div>
       </div>
       <Suspense fallback={<VolunteersCardFallback />}>
