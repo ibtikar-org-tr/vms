@@ -13,8 +13,6 @@ statsRoute.get('/stats', async (c) => {
       UNION ALL
       SELECT r.membership_number,r.minutes FROM task_completion_reports r JOIN tasks t ON t.id=r.task_id
       WHERE r.status='approved' AND t.approved_by IS NOT NULL AND t.status IN ('completed','archived')
-      UNION ALL
-      SELECT 'anonymous:'||contributor_key,minutes FROM anonymous_volunteer_hours
     ) SELECT COUNT(DISTINCT membership_number) volunteers,COALESCE(SUM(minutes),0)/60.0 hours,
       (SELECT COUNT(DISTINCT m.membership_number) FROM project_members m JOIN projects p ON p.id=m.project_id WHERE p.status='active') participants,
       (SELECT COUNT(*) FROM events WHERE status='public') events FROM approved`).bind().first()

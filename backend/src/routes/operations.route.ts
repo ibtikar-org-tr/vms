@@ -1041,7 +1041,6 @@ operationsRoute.get("/operations/reports", async (c) => {
     (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.status IN ('open','in_progress') AND julianday(t.due_date)<julianday('now')) overdue,
     (SELECT COALESCE(SUM(h.minutes),0) FROM (
       SELECT s.project_id,h.minutes,h.reviewed_at credited_at FROM ops_hours h JOIN ops_shifts s ON s.id=h.shift_id WHERE h.status='approved'
-      UNION ALL SELECT project_id,minutes,credited_at FROM anonymous_volunteer_hours WHERE source='shift'
     ) h WHERE h.project_id=p.id AND date(h.credited_at) BETWEEN ? AND ?) minutes
     FROM projects p WHERE ${scope("p.id")} ORDER BY p.name`,
     )
@@ -1168,7 +1167,7 @@ operationsRoute.post(
           "مالك المشروع يحتفظ بملكيته۔ نقل الملكية يتم من إدارة المشروع۔",
       });
     const member = await c.env.MEMBERS_DB.prepare(
-      "SELECT membership_number FROM users WHERE membership_number=?",
+      "SELECT membership_number FROM users WHERE membership_number=? AND NOT EXISTS(SELECT 1 FROM account_deletion_jobs j WHERE j.membership_number=users.membership_number)",
     )
       .bind(p.membershipNumber)
       .first();

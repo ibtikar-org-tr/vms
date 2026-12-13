@@ -19,8 +19,8 @@ export async function getLatestMembershipNumber(
   }
 
   const result = await db
-    .prepare('SELECT membership_number FROM users WHERE membership_number LIKE ? UNION SELECT membership_number FROM account_deletion_jobs WHERE membership_number LIKE ?')
-    .bind(`${effectivePrefix}%`, `${effectivePrefix}%`)
+    .prepare('SELECT membership_number FROM users WHERE membership_number LIKE ? UNION SELECT membership_number FROM account_deletion_jobs WHERE membership_number LIKE ? UNION SELECT prefix||last_sequence AS membership_number FROM membership_sequence_watermarks WHERE prefix=?')
+    .bind(`${effectivePrefix}%`, `${effectivePrefix}%`, effectivePrefix)
     .all<{ membership_number: string }>()
 
   let latestMembershipNumber: string | null = null

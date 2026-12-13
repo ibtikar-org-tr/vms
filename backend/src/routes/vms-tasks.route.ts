@@ -22,6 +22,7 @@ import {
   updateTaskLastRemindedAt,
 } from "../repositories/vms-tasks.repository";
 import { getUserProfileByMembershipNumber } from "../repositories/user-info.repository";
+import { getUserByMembershipNumber } from "../repositories/users.repository";
 import {
   createTaskSubtaskSchema,
   taskSubtaskParamsSchema,
@@ -314,6 +315,8 @@ vmsTasksRoute.post(
       }
       if (payload.completedBy && payload.completedBy !== membershipNumber)
         return c.json({ error: "Completion must match the actor." }, 403);
+      if (payload.assignedTo?.trim() && !await getUserByMembershipNumber(c.env.MEMBERS_DB, payload.assignedTo.trim()))
+        return c.json({ error: 'الحساب المحدد غير موجود أو قيد الحذف.' }, 404);
       const task = await createTask(c.env.VMS_DB, taskId, payload);
 
       if (!task) {
@@ -480,6 +483,8 @@ vmsTasksRoute.put(
         }
       }
 
+      if (payload.assignedTo?.trim() && !await getUserByMembershipNumber(c.env.MEMBERS_DB, payload.assignedTo.trim()))
+        return c.json({ error: 'الحساب المحدد غير موجود أو قيد الحذف.' }, 404);
       const task = await updateTaskById(c.env.VMS_DB, id, payload);
 
       if (!task) {

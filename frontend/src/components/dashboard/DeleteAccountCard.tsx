@@ -40,7 +40,7 @@ export function DeleteAccountCard() {
   }
   return <div className="settings-stack">
     <div className="settings-row">
-      <div><h3>حذف الحساب نهائيًا</h3><p>ستُحذف بياناتك وعضوياتك، وتصبح مهامك غير مسندة. تبقى ساعاتك المعتمدة ضمن الإحصائيات دون اسمك.</p></div>
+      <div><h3>حذف الحساب نهائيًا</h3><p>ستُحذف بيانات حسابك ومشاركاتك وساعاتك نهائيًا، وتُزال ساعاتك من الإحصائيات. تصبح مهامك غير مسندة، وتبقى بيانات الأعضاء الآخرين محفوظة.</p></div>
       <button type="button" className="settings-button text-red-700" disabled={busy || loading || !info} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'إغلاق' : 'حذف الحساب'}</button>
     </div>
     {loading && <p role="status">جارٍ التحقق من ملكية المشاريع…</p>}

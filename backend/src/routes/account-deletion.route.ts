@@ -47,7 +47,7 @@ accountDeletionRoute.post('/account/delete', zValidator('json', z.object({
       return c.json({ error: 'انقل ملكية جميع مشاريعك قبل حذف الحساب.' }, 409);
     }
     // Consent is durable: the background worker resumes cleanup without
-    // re-enabling the account or crediting archived hours a second time.
+    // re-enabling the account or preserving deleted contributions.
     console.error('Account deletion will resume in the local cleanup worker.', String(error).slice(0, 300));
     clearRefreshTokenCookie(c);
     return c.json({ success: true, pending: true }, 202);

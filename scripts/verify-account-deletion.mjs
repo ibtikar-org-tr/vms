@@ -36,6 +36,7 @@ config.dev.port = port;
 config.vars = {
   ...config.vars,
   LOCAL_ACCOUNT_DELETION_ENABLED: "true",
+  MEMBERSHIP_NUMBER_PREFIX: "test",
   JWT_PRIVATE_KEY: privateKey,
   INTERNAL_SECRET: randomBytes(32).toString("hex"),
 };
@@ -250,7 +251,15 @@ try {
     INSERT INTO clubs(id,name,project_id,visibility,join_policy) VALUES('delete-club','Club','${parent.id}','public','open');
     INSERT INTO club_members(club_id,membership_number,status) VALUES('delete-club','test3','active');
     INSERT INTO ops_mfa(membership_number,secret,enabled,expires_at) VALUES('test3','unused',0,9999999999999);
+    INSERT INTO positions(id,project_id,name,seats,status,created_by) VALUES('delete-position','${parent.id}','Affected opportunity',1,'filled','test1'),('unrelated-position','${parent.id}','Unrelated filled opportunity',3,'filled','test1');
+    INSERT INTO position_applications(id,position_id,membership_number,status) VALUES('delete-application','delete-position','test3','accepted');
+    INSERT INTO event_ratings(id,event_id,score,feedback,answers) VALUES('delete-rating','delete-event',5,'Personal feedback','[]'),('other-rating','delete-event',9,'Other feedback','[]');
+    INSERT INTO event_rating_raters(id,event_id,membership_number,rating_id) VALUES('delete-rater','delete-event','test3','delete-rating'),('other-rater','delete-event','test2','other-rating');
+    INSERT INTO ops_notifications(id,membership_number,title,body,href,dedupe_key) VALUES('delete-review','test1','Application','Member test3','/operations/requests','application-submit:delete-application'),('keep-review','test1','Unrelated request','Keep this exact message','/operations/requests','unrelated-review'),('delete-hour-review','test1','Hours','Private hours','/operations/hours','hours-submitted:delete-day:test3:fixture');
+    INSERT INTO ops_notifications(id,membership_number,title,body,href,dedupe_key) SELECT 'delete-task-review','test1','Task review','Private task hours','/operations/requests','task-completed:'||task_id||':'||submitted_at FROM task_completion_reports WHERE task_id='delete-done';
+    INSERT INTO ops_deliveries(id,notification_id,channel,status) VALUES('delete-delivery','delete-review','email','blocked'),('keep-delivery','keep-review','email','blocked');
   `);
+  sql('MEMBERS_DB',"CREATE TABLE IF NOT EXISTS signup_intents(jti TEXT PRIMARY KEY,channel TEXT,email TEXT,telegram_id TEXT,expires_at TEXT); INSERT INTO signup_intents(jti,channel,email,expires_at) VALUES('unrelated-empty-email','telegram','',datetime('now','+1 day'));");
   sql('VMS_DB',"UPDATE ops_mfa SET enabled=1 WHERE membership_number='test3'");
   assert((await request('/account/deletion',{user:'test3'})).mfaRequired);
   await request('/account/delete',{user:'test3',method:'POST',body:deleteBody,status:400});
@@ -269,21 +278,43 @@ try {
   assert.equal(rows('VMS_DB',"SELECT assigned_to FROM tasks WHERE id='delete-done'")[0].assigned_to,null);
   assert.equal(rows('VMS_DB',"SELECT active_registration_count n FROM event_tickets WHERE id='delete-ticket'")[0].n,1);
   assert.equal(rows('VMS_LOGS_DB',"SELECT COUNT(*) n FROM refresh_tokens WHERE membership_number='test3'")[0].n,0);
-  const after=(await request('/stats')).volunteering;assert.equal(after.hours,before.hours);assert.equal(after.volunteers,before.volunteers);
-  const ledger=rows('VMS_DB',"SELECT * FROM anonymous_volunteer_hours");assert.equal(ledger.reduce((n,r)=>n+r.minutes,0),300);assert(!JSON.stringify(ledger).includes('test3'));
+  const after=(await request('/stats')).volunteering;assert.equal(after.hours,1);assert.equal(after.volunteers,1);
+  assert.equal(rows('VMS_DB',"SELECT COUNT(*) n FROM anonymous_volunteer_hours")[0].n,0);
+  assert.equal(rows('MEMBERS_DB',"SELECT COUNT(*) n FROM account_deletion_jobs WHERE membership_number='test3'")[0].n,0);
+  assert.equal(rows('VMS_DB',"SELECT COUNT(*) n FROM retired_accounts WHERE membership_number='test3'")[0].n,0);
+  assert.equal(rows('MEMBERS_DB',"SELECT last_sequence FROM membership_sequence_watermarks WHERE prefix='test'")[0].last_sequence,4);
+  assert.equal(rows('VMS_DB',"SELECT minutes FROM task_completion_reports WHERE membership_number='test2'")[0].minutes,60);
+  assert.equal(rows('VMS_DB',"SELECT approved_by,status FROM tasks WHERE id='other-done'")[0].approved_by,'system:anonymous');
+  assert.equal(rows('VMS_DB',"SELECT COUNT(*) n FROM event_ratings WHERE id='delete-rating'")[0].n,0);
+  assert.equal(rows('VMS_DB',"SELECT score FROM event_ratings WHERE id='other-rating'")[0].score,9);
+  assert.equal(rows('VMS_DB',"SELECT COUNT(*) n FROM event_rating_raters WHERE membership_number='test3'")[0].n,0);
+  assert.equal(rows('VMS_DB',"SELECT status FROM positions WHERE id='delete-position'")[0].status,'open');
+  assert.equal(rows('VMS_DB',"SELECT status FROM positions WHERE id='unrelated-position'")[0].status,'filled');
+  assert.equal(rows('VMS_DB',"SELECT COUNT(*) n FROM ops_notifications WHERE id IN ('delete-review','delete-hour-review','delete-task-review')")[0].n,0);
+  assert.equal(rows('VMS_DB',"SELECT body FROM ops_notifications WHERE id='keep-review'")[0].body,'Keep this exact message');
+  assert.equal(rows('VMS_DB',"SELECT COUNT(*) n FROM ops_deliveries WHERE id='delete-delivery'")[0].n,0);
+  assert.equal(rows('VMS_DB',"SELECT status FROM ops_deliveries WHERE id='keep-delivery'")[0].status,'blocked');
   const team=await request('/project-members?projectId='+parent.id);assert(!team.projectMembers?.some(m=>m.membershipNumber==='test3'));
-  assert.throws(()=>sql('VMS_DB',`INSERT INTO project_members(project_id,membership_number,role) VALUES('${parent.id}','test3','member')`));
-  assert.throws(()=>sql('VMS_DB',"UPDATE tasks SET assigned_to='test3' WHERE id='delete-active'"));
-  pass('Hard deletion clears membership/assignments/sessions; approved anonymous hours and other members approvals stay accurate');
-  sql('MEMBERS_DB',"CREATE TRIGGER fail_deletion_test BEFORE DELETE ON users WHEN OLD.membership_number='test4' BEGIN SELECT RAISE(ABORT,'injected_cleanup_failure'); END;");
+  await request('/operations/roles',{method:'POST',body:{projectId:parent.id,membershipNumber:'test3',role:'member'},status:404});
+  await request('/tasks/delete-active',{method:'PUT',body:{assignedTo:'test3'},status:404});
+  assert.equal(rows('VMS_DB',"SELECT assigned_to FROM tasks WHERE id='delete-active'")[0].assigned_to,null);
+  assert.throws(()=>sql('MEMBERS_DB',`INSERT INTO users(membership_number,email,password_hash,role,email_verified) VALUES('test3','reused@example.invalid','${hash}','member',1)`));
+  await request('/operations/overview',{user:'test2'});
+  pass('Hard deletion removes hours and permanent identity reservations; other members hours, approvals and sessions remain valid, and deleted membership numbers cannot be reused');
+  sql('MEMBERS_DB',"CREATE TRIGGER fail_deletion_test BEFORE DELETE ON account_deletion_jobs WHEN OLD.membership_number='test4' BEGIN SELECT RAISE(ABORT,'injected_cleanup_failure'); END;");
   const pending=await request('/account/delete',{user:'test4',method:'POST',body:deleteBody,status:202});assert(pending.pending);
+  assert.equal(rows('MEMBERS_DB',"SELECT COUNT(*) n FROM users WHERE membership_number='test4'")[0].n,0);
+  assert.equal(rows('MEMBERS_DB',"SELECT state FROM account_deletion_jobs WHERE membership_number='test4'")[0].state,'pending');
   await request('/operations/overview',{user:'test4',status:401});
   sql('MEMBERS_DB','DROP TRIGGER fail_deletion_test');
   const resumed=await fetch(base+'/internal/operations-jobs',{method:'POST',headers:{'X-API-Key':config.vars.INTERNAL_SECRET}});assert(resumed.ok,await resumed.text());
   assert.equal(rows('MEMBERS_DB',"SELECT COUNT(*) n FROM users WHERE membership_number='test4'")[0].n,0);
-  assert.equal(rows('MEMBERS_DB',"SELECT state FROM account_deletion_jobs WHERE membership_number='test4'")[0].state,'completed');
-  assert.equal((await request('/stats')).volunteering.hours,before.hours);
-  pass('Injected cross-database failure stays blocked and cleanup resumes without duplicating historical hours');
+  assert.equal(rows('MEMBERS_DB',"SELECT COUNT(*) n FROM account_deletion_jobs WHERE membership_number='test4'")[0].n,0);
+  assert.equal(rows('VMS_DB',"SELECT COUNT(*) n FROM retired_accounts WHERE membership_number='test4'")[0].n,0);
+  assert.equal((await request('/stats')).volunteering.hours,1);
+  assert.equal(rows('MEMBERS_DB',"SELECT COUNT(*) n FROM signup_intents WHERE jti='unrelated-empty-email'")[0].n,1);
+  assert.equal(rows('VMS_DB',"SELECT status FROM positions WHERE id='unrelated-position'")[0].status,'filled');
+  pass('Injected cross-database failure stays blocked and cleanup resumes without retaining hours or account identifiers');
   console.log(JSON.stringify({checks,isolatedState:runDir}));
 } finally {
   if (child) {

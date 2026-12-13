@@ -1,33 +1,40 @@
-# Local account deletion
+# Account deletion
 
-Enabled only by `LOCAL_ACCOUNT_DELETION_ENABLED=true` in the offline Worker configuration. No existing demo account was deleted during implementation; destructive checks use an isolated Worker/database fixture.
+Account deletion is enabled explicitly by the environment flag below. Review deployments use synthetic data; production requires its own reviewed migration and rollout.
+
+```text
+LOCAL_ACCOUNT_DELETION_ENABLED=true
+```
 
 ## Behavior
 
-- Authenticated self-service only: current password, explicit Arabic confirmation, and MFA/recovery code when enabled. The request accepts no target member ID.
-- Any owned project (including archived projects) blocks deletion until ownership is transferred.
-- Memberships, applications, event registrations, private submissions, preferences, incoming notifications, profile data, avatar, and auth/session records are removed.
-- Active assigned tasks become open/unassigned. Approved completed tasks retain their status but lose the deleted member's assignment. Other members' approval records retain an anonymous reviewer marker.
-- Approved shift/task minutes are moved into `anonymous_volunteer_hours` before source records are removed. The ledger contains no member ID, name, contact information, work note, task ID or session data. A random contributor key permits historical contributor counting without a member mapping.
-- Public volunteer statistics and historical project shift-hour reports include the anonymous ledger. Deleted accounts are absent from directories and assignment options.
-- Technical ID reservations in `account_deletion_jobs` and `retired_accounts` prevent membership reuse and new project ownership/team/task assignments to a deleted ID. They contain no profile/contact data and do not represent a visible account.
+- Only the authenticated account can request deletion. Current password, typed confirmation, and an enabled MFA/recovery challenge are required.
+- All owned projects must be transferred first. Shared projects and tasks are preserved; the deleted account is removed from assignments and memberships.
+- Personal records, applications, identified event ratings, forms, attendance/excuses, restrictions, feedback, profile/avatar, hours, points, preferences, devices and sessions are removed.
+- Approved hours are deleted rather than archived. Deleted contributions are excluded from public volunteer statistics and project-hour reports. The deprecated anonymous ledger is neither written nor counted.
+- Notifications concerning the deleted applications or current completion/hour requests are removed from reviewer inboxes with their delivery records. Other messages and participants remain unchanged.
+- Other members' approved work remains valid, including work previously reviewed by the deleted person. Shared workflow references use a generic system marker without identifying the deleted account.
+- Only opportunities whose accepted participant was removed can be reopened. Unrelated opportunities and registrations are preserved.
+- Temporary deletion jobs and ID fences are removed when cleanup finishes. No completed per-account reservation remains. One aggregate sequence bound per membership prefix prevents old numbers from being allocated again without retaining individual deleted IDs.
 
-## Consistency and recovery
+## Recovery
 
-D1 databases cannot share one transaction. A durable deletion job fences the account first; VMS cleanup and archival run in one batch; avatar/session cleanup follows; member deletion and completion run in a final members-database batch. Local operations jobs retry pending work. Repeated cleanup cannot duplicate hours because source records are archived/deleted atomically. The audit remains append-only for active accounts; a narrowly scoped deletion exception permits removing audit records whose actor/entity is a retired account.
+The databases do not share one transaction. A pending job blocks access while cleanup runs. Cleanup can be retried after a database or storage failure, including a failure after the user row is already gone. A pending technical job can exist until recovery finishes; it is removed on success. Empty contact values cannot match and delete another person's signup records.
 
-## Schema
+## Schema update
 
-Apply these only to the independently configured local databases:
+Existing installations need this additive members-database migration before the updated code:
 
-- `database/members/migrations/2026_12_11_1_account_deletion.sql`
-- `database/vms/migrations/2026_12_11_1_account_deletion.sql`
-- `database/vms/migrations/2026_12_11_2_account_deletion_audit.sql` (after operations schema)
+```text
+database/members/migrations/2026_12_13_1_membership_sequence_watermarks.sql
+```
 
-The additive tables/guards are included in fresh base schemas. The local bootstrap applies the audit exception after the operations schema. Production remains disabled and would require a separately reviewed migration and deployment.
+The table and guard are included in the current members schema snapshot. Do not replay the historical migration chain over an existing snapshot. The old empty anonymous-hours table can remain for migration compatibility; it no longer contributes to results. Shared free-text content is preserved rather than deleting other people's project resources.
 
 ## Verification
 
-`node scripts/verify-account-deletion.mjs` provisions isolated fixtures and checks ownership transfer, password/MFA requirements, self-only requests, clearing memberships/assignments and sessions, retained anonymous totals, other members' approved hours, membership/assignment guards, and recovery from an injected final-database failure without double counting.
+```sh
+node scripts/verify-account-deletion.mjs
+```
 
-Frontend/backend TypeScript checks and browser checks of confirmation, password errors, and ownership-blocked forms also passed. Browser checks intercept deletion requests rather than deleting working demo accounts.
+The isolated fixture checks ownership/password/MFA, deletion of approved hours, fresh statistics, cleared identity reservations, sequence reuse protection, denied assignment of deleted accounts, unrelated hours/approvals/sessions, event ratings, scoped opportunity reopening, reviewer notifications/outbox cleanup, and recovery after final cleanup failure. No working demo account is deleted by these tests.

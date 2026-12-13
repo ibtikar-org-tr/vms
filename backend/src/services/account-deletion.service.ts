@@ -1,4 +1,5 @@
 import type { AppBindings, D1DatabaseLike, D1PreparedStatementResultLike } from '../types/bindings';
+import { getLatestMembershipNumber } from '../repositories/users.repository';
 
 export const REMOVED_ACTOR = 'system:anonymous';
 
@@ -27,22 +28,19 @@ export async function finishAccountDeletion(env: AppBindings, member: string) {
   const schema = await columns(env.VMS_DB);
   const statements: D1PreparedStatementResultLike[] = [];
   const add = (sql: string, ...args: unknown[]) => statements.push(env.VMS_DB.prepare(sql).bind(...args));
-  const contributor = crypto.randomUUID();
-  // This marker has no name, contact details or link to the anonymous ledger.
-  // Its triggers prevent ownership/assignment races and membership reuse.
+  const affectedPositions = (await env.VMS_DB.prepare("SELECT DISTINCT position_id FROM position_applications WHERE membership_number=? AND status='accepted'").bind(member).all<{ position_id: string }>()).results.map(row => row.position_id);
+  // Temporary fence while the independent databases are being cleaned.
   add('INSERT OR IGNORE INTO retired_accounts(membership_number) VALUES(?)', member);
-  add(`INSERT INTO anonymous_volunteer_hours(id,contributor_key,project_id,source,minutes,credited_at)
-    SELECT lower(hex(randomblob(16))),?,s.project_id,'shift',h.minutes,COALESCE(h.reviewed_at,h.submitted_at)
-    FROM ops_hours h JOIN ops_shifts s ON s.id=h.shift_id WHERE h.membership_number=? AND h.status='approved'`, contributor, member);
-  add(`INSERT INTO anonymous_volunteer_hours(id,contributor_key,project_id,source,minutes,credited_at)
-    SELECT lower(hex(randomblob(16))),?,t.project_id,'task',r.minutes,COALESCE(r.reviewed_at,r.submitted_at)
-    FROM task_completion_reports r JOIN tasks t ON t.id=r.task_id
-    WHERE r.membership_number=? AND r.status='approved' AND t.approved_by IS NOT NULL AND t.status IN ('completed','archived')`, contributor, member);
-  // Remove actionable notifications about applications before deleting their IDs.
-  add(`DELETE FROM ops_notifications WHERE membership_number=? OR dedupe_key IN (
-    SELECT 'application-submit:'||id FROM position_applications WHERE membership_number=?)`, member, member);
+  // Remove only notifications attributable to this account, including pending reviews
+  // in another person's inbox. Keep unrelated messages and their delivery state.
+  const notifications = `WITH target AS (SELECT ? member) SELECT n.id FROM ops_notifications n CROSS JOIN target x WHERE n.membership_number=x.member
+    OR EXISTS(SELECT 1 FROM position_applications a WHERE a.membership_number=x.member AND (n.dedupe_key='application-submit:'||a.id OR n.dedupe_key='application-submit:'||a.position_id||':'||x.member))
+    OR EXISTS(SELECT 1 FROM task_completion_reports r WHERE r.membership_number=x.member AND n.dedupe_key='task-completed:'||r.task_id||':'||r.submitted_at)
+    OR EXISTS(SELECT 1 FROM ops_hours h WHERE h.membership_number=x.member AND substr(n.dedupe_key,1,length('hours-submitted:'||h.shift_id||':'||x.member||':'))='hours-submitted:'||h.shift_id||':'||x.member||':')`;
+  add(`DELETE FROM ops_deliveries WHERE notification_id IN (${notifications})`, member);
+  add(`DELETE FROM ops_notifications WHERE id IN (${notifications})`, member);
   // Active work returns to the unassigned/open queue. Approved completed work
-  // retains its status; its hours have already been copied without an identity.
+  // retains its shared task status; the deleted person's hours are not retained.
   add(`UPDATE tasks SET status='open',completed_at=NULL,completed_by=NULL
     WHERE approved_by IS NULL AND ((assigned_to=? AND status='in_progress') OR (status='completed' AND
     (completed_by=? OR id IN (SELECT task_id FROM task_completion_reports WHERE membership_number=?))))`, member, member, member);
@@ -52,18 +50,15 @@ export async function finishAccountDeletion(env: AppBindings, member: string) {
     SELECT COUNT(*) FROM event_registrations r WHERE r.ticket_id=event_tickets.id AND r.status IN ('registered','attended')
     AND (r.membership_number IS NULL OR r.membership_number<>?))
     WHERE id IN (SELECT ticket_id FROM event_registrations WHERE membership_number=?)`, member, member);
-  const personalTables = [
-    'application_admin_notes','task_completion_reports','ops_hours','ops_shift_signups',
-    'volunteer_attendance','absence_requests','volunteer_restrictions','volunteer_hour_requests',
-    'ops_attendance_reminders','position_applications','project_members','event_registrations',
-    'event_admins','event_form_submissions','club_members','points_transactions','ops_form_submissions',
-    'ops_preferences','ops_saved_views','ops_mfa_recovery','ops_mfa','member_privacy','member_feedback','mobile_push_devices',
-  ];
-  for (const table of personalTables) {
-    if (schema.get(table)?.has('membership_number')) add(`DELETE FROM "${table}" WHERE membership_number=?`, member);
+  if (schema.has('event_rating_raters') && schema.has('event_ratings')) {
+    add(`DELETE FROM event_ratings WHERE id IN (SELECT rating_id FROM event_rating_raters WHERE membership_number=?)
+      AND NOT EXISTS(SELECT 1 FROM event_rating_raters other WHERE other.rating_id=event_ratings.id AND other.membership_number<>?)`, member, member);
+  }
+  for (const [table, fields] of schema) {
+    if (table !== 'retired_accounts' && fields.has('membership_number')) add(`DELETE FROM "${table}" WHERE membership_number=?`, member);
   }
   for (const table of ['assembly_announcement_failures','event_announcement_failures']) {
-    if (schema.has(table)) add(`DELETE FROM "${table}" WHERE membership_number=? OR email=?`, member, user?.email || '');
+    if (schema.has(table)) add(`DELETE FROM "${table}" WHERE membership_number=? OR (?<>'' AND email=?)`, member, user?.email || '', user?.email || '');
   }
   add('DELETE FROM ops_audit WHERE actor=? OR entity_id=?', member, member);
   // Preserve shared project resources and other members' approved contributions.
@@ -80,15 +75,20 @@ export async function finishAccountDeletion(env: AppBindings, member: string) {
   for (const [table, fields] of Object.entries(authors)) {
     for (const field of fields) if (schema.get(table)?.has(field)) add(`UPDATE "${table}" SET "${field}"=? WHERE "${field}"=?`, REMOVED_ACTOR, member);
   }
-  add(`UPDATE positions SET status='open' WHERE status='filled' AND
-    (SELECT COUNT(*) FROM position_applications a WHERE a.position_id=positions.id AND a.status='accepted')<seats`);
+  add(`UPDATE positions SET status='open' WHERE id IN (SELECT value FROM json_each(?)) AND status='filled' AND
+    (SELECT COUNT(*) FROM position_applications a WHERE a.position_id=positions.id AND a.status='accepted')<seats`, JSON.stringify(affectedPositions));
   await env.VMS_DB.batch(statements);
 
   await env.MY_BUCKET.delete(`profiles/${member}/avatar.jpg`);
   const logSchema = await columns(env.VMS_LOGS_DB);
   const logStatements: D1PreparedStatementResultLike[] = [];
-  for (const table of ['refresh_tokens','used_password_reset_tokens','external_auth_codes']) {
-    if (logSchema.has(table)) logStatements.push(env.VMS_LOGS_DB.prepare(`DELETE FROM "${table}" WHERE membership_number=?`).bind(member));
+  for (const [table, fields] of logSchema) {
+    if (fields.has('membership_number')) logStatements.push(env.VMS_LOGS_DB.prepare(`DELETE FROM "${table}" WHERE membership_number=?`).bind(member));
+  }
+  for (const value of [member, `delete:${member}`]) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`account:${value.toLowerCase().trim()}`));
+    const bucket = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    logStatements.push(env.VMS_LOGS_DB.prepare('DELETE FROM auth_attempt_buckets WHERE bucket=?').bind(bucket));
   }
   if (logSchema.has('cron_notification_log')) logStatements.push(env.VMS_LOGS_DB.prepare('DELETE FROM cron_notification_log WHERE recipient=?').bind(member));
   logStatements.push(env.VMS_LOGS_DB.prepare("DELETE FROM stats WHERE key='member_stats'").bind());
@@ -96,13 +96,19 @@ export async function finishAccountDeletion(env: AppBindings, member: string) {
 
   const memberSchema = await columns(env.MEMBERS_DB);
   const memberStatements: D1PreparedStatementResultLike[] = [];
-  for (const table of ['email_verification_tokens','user_skills','user_registration_info','user_info']) {
-    if (memberSchema.has(table)) memberStatements.push(env.MEMBERS_DB.prepare(`DELETE FROM "${table}" WHERE membership_number=?`).bind(member));
+  // Keep one aggregate sequence bound, never a reservation row per deleted person.
+  const prefix = env.MEMBERSHIP_NUMBER_PREFIX.trim();
+  const latest = await getLatestMembershipNumber(env.MEMBERS_DB, prefix);
+  if (latest) memberStatements.push(env.MEMBERS_DB.prepare('INSERT INTO membership_sequence_watermarks(prefix,last_sequence) VALUES(?,?) ON CONFLICT(prefix) DO UPDATE SET last_sequence=MAX(last_sequence,excluded.last_sequence)').bind(prefix, Number(latest.slice(prefix.length))));
+  for (const [table, fields] of memberSchema) {
+    if (!['users','account_deletion_jobs'].includes(table) && fields.has('membership_number')) memberStatements.push(env.MEMBERS_DB.prepare(`DELETE FROM "${table}" WHERE membership_number=?`).bind(member));
   }
-  if (memberSchema.has('signup_intents')) memberStatements.push(env.MEMBERS_DB.prepare('DELETE FROM signup_intents WHERE email=? OR telegram_id=?').bind(user?.email || '', info?.telegram_id || ''));
+  if (memberSchema.has('signup_intents')) memberStatements.push(env.MEMBERS_DB.prepare("DELETE FROM signup_intents WHERE (?<>'' AND email=?) OR (?<>'' AND telegram_id=?)").bind(user?.email || '', user?.email || '', info?.telegram_id || '', info?.telegram_id || ''));
   memberStatements.push(env.MEMBERS_DB.prepare('DELETE FROM users WHERE membership_number=?').bind(member));
-  memberStatements.push(env.MEMBERS_DB.prepare("UPDATE account_deletion_jobs SET state='completed',completed_at=datetime('now') WHERE membership_number=?").bind(member));
   await env.MEMBERS_DB.batch(memberStatements);
+  // Leave a pending retry until the final cross-database fences have been removed.
+  await env.VMS_DB.prepare('DELETE FROM retired_accounts WHERE membership_number=?').bind(member).run();
+  await env.MEMBERS_DB.prepare('DELETE FROM account_deletion_jobs WHERE membership_number=?').bind(member).run();
 }
 
 export async function resumeAccountDeletions(env: AppBindings) {
